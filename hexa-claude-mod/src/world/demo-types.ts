@@ -1,0 +1,14 @@
+// The demo's types, shared by world/demo.ts and the public build's stub of it (release/public/), so both give the
+// World the same shape.
+import type { SpAgent, SpCost, SpCreative, SpKid } from '../../types'
+import type { World } from './read'
+
+// Everything the pane draws from, in place of the session's own (the World's fields, world/read.ts); risks, tokens,
+// extensions' data and the switches only where a scenario shows them, and `open`: the folds it opens over the person's.
+export type DemoWorld = Pick<World, 'focus' | 'plan' | 'made' | 'targets' | 'snaps' | 'commit' | 'links' | 'tickets' | 'ticketOrder' | 'access' | 'aws' | 'used' | 'mood' | 'speak' | 'update' | 'updating' | 'updateStep' | 'channel'>
+  & Partial<Pick<World, 'risks' | 'tokens' | 'items' | 'settings'>>
+  & { cost: SpCost; open: Record<string, boolean> }
+
+// `hint`: the pane as a session that touched nothing shows it.
+// `tab`: the pane's tab the scenario shows (pane/tabs.tsx); a press holds another one through the scenario.
+export type DemoScene = { name: string; ag: SpAgent[]; kids: SpKid[]; cr: SpCreative; world: DemoWorld; live?: boolean; hint?: boolean; tab?: 'work' | 'usage' | 'more' }

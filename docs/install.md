@@ -15,7 +15,7 @@ Then turn the pane on (it is off until you do):
 /hexa on
 ```
 
-`/hexa demo` shows a tour with made-up data; `/hexa off` turns the pane off again.
+`/hexa off` turns the pane off again.
 
 ## Channels
 

@@ -401,8 +401,8 @@ The card that lists the connectors and command-line logins the session uses (gla
 each works.
 
 #### Demo
-`/hexa demo`: a tour of the pane with made-up data, 21 scenarios on their own clock. Nothing of the real session shows
-in it.
+A made-up session the World can show in place of the real one, used to draw the pictures in these docs and on the
+site. It is not part of the published plugin.
 
 #### Tick
 Hexa's one clock, every 5 s. It only looks at what is due; each read keeps its own interval.

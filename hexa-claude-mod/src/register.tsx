@@ -7,7 +7,7 @@ import { markEntrance, markTool, nudgeMood, say, setMood, toolKind } from './ui/
 import { noteMcpUse } from './account/access'
 import { noteAgentTool } from './work/agents'
 import { bandHook } from './ui/band'
-import { demoOn, demoTick, setDemo } from './world/demo'
+import { DEMO_HINT, demoCommand } from './world/demo'
 import { endTasks, noteCreative, noteStopped } from './ext/core/creative/renders'
 import { taskEnds } from './shared/transcript'
 import { refreshCost } from './account/usage'
@@ -51,27 +51,14 @@ export const register: Register = (on, options) => {
   for (const k of Object.keys(BASE) as (keyof Opts)[]) BASE[k] = k === 'avatarSpeech' ? o[k] !== false : o[k] === true
   for (const k of Object.keys(OPT) as (keyof typeof OPT)[]) OPT[k] = BASE[k]
   // /hexa on|off works either way; with the pane off it is all the mod does.
-  const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout | extensions [add bitbucket | sync] | demo | debug [on | off | bisect]' }
+  const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout | extensions [add bitbucket | sync]' + DEMO_HINT + ' | debug [on | off | bisect]' }
   on('command.run', { command: 'hexa' }, async ($, e) => {
     await loadOpts($)
     // Bare /hexa asks, the way the built-in pickers do.
     let arg = (e.args ?? '').trim().toLowerCase()
-    // A tour of every card with made-up data (demo.ts): `quiet` leaves out the "Demo n/N" line, for recordings, a
-    // number starts at that scenario (`/hexa demo quiet 9`), `hold` stays on it (`/hexa demo quiet hold 7`) and `moods`
-    // walks the avatar gallery instead (`/hexa demo quiet moods`, `/hexa demo quiet moods hold 3`). Running, any of
-    // them stops it.
-    const dm = /^demo(\s+quiet)?(\s+moods)?(\s+hold)?(?:\s+(\d+))?$/.exec(arg)
-    if (dm) {
-      if (!RUNNING) return { text: 'Hexa is off for this account. /hexa on turns it on.' }
-      setDemo($, !demoOn(), !!dm[1], Number(dm[4] ?? 1), !!dm[3], !!dm[2])
-      await demoTick($)
-      return {
-        text: !demoOn() ? 'Hexa demo off.'
-          : dm[3] ? `Hexa demo on, held on ${dm[2] ? 'variant' : 'scenario'} ${Number(dm[4] ?? 1)}. /hexa demo stops it.`
-          : dm[2] ? 'Hexa demo on: every avatar variant, a new one every 3 seconds, Anime extras on. /hexa demo again stops it.'
-          : 'Hexa demo on: a tour of every card, a new scenario every 8 seconds. /hexa demo again stops it.',
-      }
-    }
+    // The demo (internal builds only: a public build carries a stub that answers nothing).
+    const demo = await demoCommand($, arg, RUNNING)
+    if (demo) return { text: demo }
     // The tabs and their cards: where the file is and what it holds; `reset` writes the default.
     if (arg === 'layout' || arg === 'layout reset') {
       await (arg === 'layout reset' ? writeLayout($, DEFAULT_LAYOUT) : pollLayout($))
