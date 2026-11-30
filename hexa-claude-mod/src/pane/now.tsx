@@ -194,13 +194,17 @@ export function nowCard(cx: Cx) {
   // A newer mod on disk: below the tiles, clear of the avatar that rises above them; one press reloads it.
   const newer = dw ? '' : cx.live.newer
   const update = cx.world.update
+  // A line in its colour and its press as one plain word after it: the desktop drops the colour of a Button's label,
+  // so a pressable green line would draw white.
+  const said = (key: string, text: string, color: string, act?: { label: string; press: (p?: any) => any }) => (
+    <Box key={`${key}-l`} flexDirection="row" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
+      <Box key={`${key}-x`} flexShrink={1} minWidth={0}><Text size="footnote" color={color as any} wrap="truncate-end">{text}</Text></Box>
+      {act ? <Button key={`${key}-b`} plain hover={LOOK.noChip} onPress={act.press}>{act.label}</Button> : null}
+    </Box>
+  )
   if (newer)
     nowRows.push(
-      Row('now-new', [
-        <Button key="now-new-b" plain hover={LOOK.noChip} onPress={cx.act.reload}>
-          <Text size="footnote" color="success">{`Hexa ${newer} is ready · press to reload`}</Text>
-        </Button>,
-      ], { hover: false }),
+      Row('now-new', [said('now-new', `Hexa ${newer} is ready`, 'success', { label: 'reload', press: cx.act.reload })], { hover: false }),
     )
   // A newer version in its marketplace (update.ts): one press puts it in, its step in the line, and once installed
   // /reload-plugins waits in the prompt box for the person's Enter.
@@ -214,16 +218,12 @@ export function nowCard(cx: Cx) {
             <Text size="footnote" color="inactive">{`Updating Hexa to ${update} · installing…`}</Text>
           </Box>
         ) : step === 'installed' ? (
-          <Button key="now-upd-r" plain hover={LOOK.noChip} onPress={cx.act.reload}>
-            <Text size="footnote" color="success">{`Hexa ${update} installed · press Enter to reload`}</Text>
-          </Button>
+          said('now-upd-r', `Hexa ${update} installed · press Enter to reload`, 'success', { label: 'reload', press: cx.act.reload })
+        ) : step.startsWith('failed') ? (
+          said('now-upd', `Hexa ${update} update failed · ${step.slice(8, 80)}`, 'warning', { label: 'try again', press: updatePress })
         ) : (
           // In the demo the line is only shown: a press updates nothing.
-          <Button key="now-upd-b" plain hover={LOOK.noChip} onPress={updatePress}>
-            <Text size="footnote" color={step.startsWith('failed') ? 'warning' : 'success'}>
-              {step.startsWith('failed') ? `Hexa ${update} update failed · ${step.slice(8, 80)} · try again` : `Hexa ${update} available · update`}
-            </Text>
-          </Button>
+          said('now-upd', `Hexa ${update} available`, 'success', { label: 'update', press: updatePress })
         ),
       ], { hover: false }),
     )
@@ -231,12 +231,8 @@ export function nowCard(cx: Cx) {
   // What she says while Anime extras are off: one line in her tone, a press where it does something.
   if (saying) {
     const tone = saying.tone === 'red' ? 'error' : saying.tone === 'amber' ? 'warning' : saying.tone === 'green' ? 'success' : 'subtle'
-    const words = <Text size="footnote" color={tone as any} wrap="truncate-end">{`${saying.text}${saying.sub ? ` · ${saying.sub}` : ''}`}</Text>
-    nowRows.push(
-      Row('now-say', [
-        offerSaid(saying) || saying.copy ? <Button key="now-say-b" plain hover={LOOK.noChip} onPress={sayPress(saying)}>{words}</Button> : <Box key="now-say-t" flexShrink={1} minWidth={0}>{words}</Box>,
-      ], { hover: false }),
-    )
+    const act = offerSaid(saying) ? { label: 'update', press: sayPress(saying) } : saying.copy ? { label: 'copy', press: sayPress(saying) } : undefined
+    nowRows.push(Row('now-say', [said('now-say', `${saying.text}${saying.sub ? ` · ${saying.sub}` : ''}`, tone, act)], { hover: false }))
   }
   if (pl.length && Svg && !freshAsk) {
     const pct = Math.round((doneN / pl.length) * 1000)
