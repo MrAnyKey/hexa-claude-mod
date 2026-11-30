@@ -42,7 +42,7 @@ export function setDemo($: any, on: boolean, quiet = false, from = 1, hold = fal
 
 // Everything the pane draws from, in place of the session's own (the World's fields, world/read.ts); risks, tokens,
 // extensions' data and the switches only where a scenario shows them, and `open`: the folds it opens over the person's.
-type DemoWorld = Pick<World, 'focus' | 'plan' | 'made' | 'targets' | 'snaps' | 'commit' | 'links' | 'tickets' | 'ticketOrder' | 'access' | 'aws' | 'used' | 'mood' | 'speak' | 'update'>
+type DemoWorld = Pick<World, 'focus' | 'plan' | 'made' | 'targets' | 'snaps' | 'commit' | 'links' | 'tickets' | 'ticketOrder' | 'access' | 'aws' | 'used' | 'mood' | 'speak' | 'update' | 'updating' | 'updateStep' | 'channel'>
   & Partial<Pick<World, 'risks' | 'tokens' | 'items' | 'settings'>>
   & { cost: SpCost; open: Record<string, boolean> }
 
@@ -201,7 +201,7 @@ function build(now: number, t: number): { tour: DemoScene[]; moods: DemoScene[] 
   ]
   const base: DemoWorld = {
     focus: waf, plan: steps(PLAN_WAF, 0), cost: cost(0), made: [], targets: [], snaps: {}, commit: null, links: [], tickets: {}, ticketOrder: [],
-    access: [], aws: [], used: {}, open: {}, mood: { state: 'thinking', at: since(2_000) }, speak: null, update: '',
+    access: [], aws: [], used: {}, open: {}, mood: { state: 'thinking', at: since(2_000) }, speak: null, update: '', updating: false, updateStep: '', channel: 'stable',
   }
   const w = (over: Partial<DemoWorld>): DemoWorld => ({ ...base, ...over })
   const mood = (state: string, tool?: string) => ({ state, at: since(2_000), ...(tool ? { tool } : {}) })
@@ -338,7 +338,7 @@ function build(now: number, t: number): { tour: DemoScene[]; moods: DemoScene[] 
     // Added after the first loop was storyboarded: numbers 1-17 stay as they are.
     sc('an empty pane', { focus: { title: 'Add a WAF to the API', prompt: '', at: 0 }, plan: [], cost: { ...cost(0), usd: 0.02 }, mood: mood('idle') }, { hint: true }),
     sc('Settings, Anime extras on', {
-      focus: clip, plan: steps(PLAN_CLIP, 2), cost: cost(16), mood: mood('listening'), open: { 'card-set': true }, settings: switches(t >= 3_000),
+      focus: clip, plan: steps(PLAN_CLIP, 2), cost: cost(16), mood: mood('listening'), open: { 'card-set': true }, settings: switches(t >= 3_000), channel: t >= 6_000 ? 'dev' : 'stable',
       speak: t >= 3_500 ? say("hi, I'm Hexa", 'I keep an eye on this session with you', 'gold') : null,
     }, { live: true, tab: 'more' }),
     sc('agents and sessions at work', { plan: steps(PLAN_WAF, 3), cost: cost(7), made, mood: mood('delegating') }, {
@@ -384,6 +384,13 @@ function build(now: number, t: number): { tour: DemoScene[]; moods: DemoScene[] 
         open: { 'mr-closed': true, 'jira-done': true, 'card-st': true, 'card-set': true, [`mrjobs-${keyOf(TLS)}`]: true },
       }),
     },
+    // The green offer pressed: installing, then installed with /reload-plugins in the prompt box; her words as
+    // one line under the tiles with Anime extras off, a press copying the command they name.
+    sc('an update, press by press', {
+      focus: clip, plan: steps(PLAN_CLIP, 3), cost: cost(17), mood: mood('success'), settings: switches(false), update: nextVersion(VERSION),
+      updating: t >= 2_500 && t < 5_000, updateStep: t >= 5_000 ? 'installed' : '',
+      speak: t >= 5_000 ? { ...say(`Hexa ${nextVersion(VERSION)} installed`, 'press Enter to reload · a press copies /reload-plugins', 'green'), at: since(t - 5_000), copy: '/reload-plugins' } : null,
+    }, { tab: 'usage' }),
   ]
 
   // ---------- the avatar gallery: one variant every 3 s, Anime extras on whatever the account has

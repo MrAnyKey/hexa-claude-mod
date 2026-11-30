@@ -205,10 +205,10 @@ export function nowCard(cx: Cx) {
   // A newer version in its marketplace (update.ts): one press puts it in, its step in the line, and once installed
   // /reload-plugins waits in the prompt box for the person's Enter.
   else if (update) {
-    const step = dw ? '' : cx.live.updateStep ?? ''
+    const step = cx.world.updateStep
     nowRows.push(
       Row('now-upd', [
-        !dw && cx.live.updating ? (
+        cx.world.updating ? (
           <Box key="now-upd-i" flexDirection="row" alignItems="center" columnGap={1}>
             {S('now-upd-s', V7_SPIN, 14, 14, 'updating')}
             <Text size="footnote" color="inactive">{`Updating Hexa to ${update} · installing…`}</Text>
