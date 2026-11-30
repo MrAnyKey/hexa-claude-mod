@@ -81,18 +81,19 @@ publishes only the paths on a fixed include list to the public repository, as on
 
 ```mermaid
 flowchart LR
-  rc[rc branch<br/>Conventional Commits] -- every push --> dev[semantic-release<br/>X.Y.Z-dev.N, tag on rc] --> pubdev[(public repo, dev)]
-  rc -- maintainer merges rc into main --> main[main] --> stable[semantic-release<br/>X.Y.Z, Hexa X.Y.Z, tag] --> public[(public repo, main)]
+  feat[feature/N-slug<br/>tested locally] -- merge --> rc[rc<br/>features together]
+  rc -- merge --> dev[dev] --> devrel[semantic-release<br/>X.Y.Z-dev.N, tag on dev] --> pubdev[(public repo, dev)]
+  dev -- merge --> main[main] --> stable[semantic-release<br/>X.Y.Z, Hexa X.Y.Z, tag] --> public[(public repo, main)]
 ```
 
 **The publish pipeline** runs the checks first (layers, cycles, shipped files, the shared layer's tests under Node, and
-`claude plugin validate`/`test` where the runner has Claude Code). Every push to rc that touches the plugin publishes a
-dev build; a stable release is started from main, and rc takes the release commit (a fast-forward, or a merge when rc
-moved on). The first stable release, while the public repo has no stable tag, also starts the public history over.
+`claude plugin validate`/`test` where the runner has Claude Code). A change is a `feature/N-slug` branch, tested locally, then
+merged into rc, where features meet; rc publishes nothing. A merge of rc into dev publishes a dev build; a merge of dev
+into main a stable release, and dev and rc take the release commit (a fast-forward, or a merge when one moved on). The first stable release, while the public repo has no stable tag, also starts the public history over.
 
 **semantic-release** reads the commits since the last release tag as Conventional Commits: `feat` bumps the minor,
 `fix`, `perf` and `refactor` the patch, a breaking change (`type!:`, `BREAKING CHANGE:`) the minor while the version is
-0.x; anything else releases nothing. rc is a prerelease branch (`X.Y.Z-dev.N`, tags `vX.Y.Z-dev.N`), main the release
+0.x; anything else releases nothing. dev is a prerelease branch (`X.Y.Z-dev.N`, tags `vX.Y.Z-dev.N`), main the release
 branch (`vX.Y.Z`). Its exec step sets the version in `plugin.json` (for stable also the changelog's heading) and runs
 the publish script with `VERSION`; a stable release commits `Hexa X.Y.Z`. A dry run belongs in a clone of its own:
 semantic-release fetches its branches into the local `main` and `rc` refs, and in a worktree those are the main
