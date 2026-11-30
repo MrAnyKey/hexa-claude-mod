@@ -100,7 +100,8 @@ checkout's own branches.
 
 Two channels: `main` is stable (marketplace `hexa`), the public `dev` branch is dev (marketplace `hexa-dev`). A dev
 build is the same public paths with the marketplace renamed `hexa-dev` and the version `X.Y.Z-dev.N`, so
-`claude plugin update hexa@hexa-dev` takes every one. Hexa reads its channel from where it was installed (`channelOf`
+`claude plugin update hexa@hexa-dev` takes every one. Every change goes out on dev before it is released on main, and
+each release also lands on dev, so dev is never behind stable. Hexa reads its channel from where it was installed (`channelOf`
 in shared/install.ts) and switches it from Settings (config/channel.ts): add the other marketplace if missing, install,
 hand the settings over through `<hexa home>/channel/handoff.json` (each copy has its own store and options), enable it,
 disable this one.
