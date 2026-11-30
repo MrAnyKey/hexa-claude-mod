@@ -275,7 +275,7 @@ while its call runs and for 8 s after, with a count of the others.
 
 ## Code map
 
-Under `plugin/src`, folders are laid out by layer and by feature. A script keeps the [shared layer](#shared-layer) free
+Under `hexa-claude-mod/src`, folders are laid out by layer and by feature. A script keeps the [shared layer](#shared-layer) free
 of the engine, so `app/` can run it under Node.
 
 | Folder | What lives there |
@@ -298,8 +298,8 @@ of the engine, so `app/` can run it under Node.
 Every commit keeps these green. Tests erase types, so the type check in `validate` is a gate of its own.
 
 ```
-claude plugin validate plugin      # the engine's rules and a type check
-claude plugin test plugin          # the suites, run through the engine itself
+claude plugin validate hexa-claude-mod      # the engine's rules and a type check
+claude plugin test hexa-claude-mod          # the suites, run through the engine itself
 python3 scripts/check-cycles.py    # no import cycles
 python3 scripts/check-layers.py    # shared/ reaches no engine
 python3 scripts/check-shipped.py   # every import is held by git

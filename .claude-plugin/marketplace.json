@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "hexa",
-      "source": "./plugin",
+      "source": "./hexa-claude-mod",
       "description": "A pane beside the Claude Code chat with everything your session touches: plan and progress, usage (Enterprise spend included), current pipeline and jobs, GitLab MRs with approvals, threads and Atlantis, Jira, links, connectors, a prod-role warning. Read-only. Optional anime avatar."
     }
   ],

@@ -63,7 +63,7 @@ flowchart TB
 `scripts/check-layers.py` keeps `shared/` (and the pure parts of `ext/`) free of `$`, `claude-code`, `engine/` and
 `.tsx`; `scripts/check-cycles.py` keeps the graph acyclic; `scripts/check-shipped.py` that every import is in git.
 
-| Folder (under `plugin/src`) | Role |
+| Folder (under `hexa-claude-mod/src`) | Role |
 |---|---|
 | `register.tsx` | Wiring only: each hook hands off to a module |
 | `engine/` | What touches `$` for everyone: the Reader (`exec.ts`), the shared atoms and their accessors (`state.ts`), processes and files (`io.ts`), the version |
@@ -203,7 +203,7 @@ clock says "read Nm ago".
 
 - **The band** above the prompt (`ui/band.tsx`): plan progress and cost, with the avatar when Anime extras are on.
 - **The menu row** in the desktop app's right-click menu (`ui/menu.tsx`): Open Hexa, or turn it on.
-- **The avatar** (`ui/avatar.ts`, frames in `plugin/art/frames`): moods that follow tool calls, sisters while helpers work,
+- **The avatar** (`ui/avatar.ts`, frames in `hexa-claude-mod/art/frames`): moods that follow tool calls, sisters while helpers work,
   speech clouds on prod and pending questions. Off by default.
 - **Updates** (`config/update.ts`): checks the marketplace, offers the new version in the Now card.
 

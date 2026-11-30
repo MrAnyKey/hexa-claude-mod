@@ -97,5 +97,5 @@ published plugin only: it takes no issues or pull requests.
 
 The code is under the [Functional Source License 1.1, MIT Future License](LICENSE.md) (FSL-1.1-MIT): use, copy and
 change it for anything except a competing product; each version becomes MIT two years after its release. The Hexa
-name, the characters and the art, wherever they appear (`plugin/art/`, `docs/img/`), are not covered by it: all
-rights reserved ([plugin/art/LICENSE.md](plugin/art/LICENSE.md)).
+name, the characters and the art, wherever they appear (`hexa-claude-mod/art/`, `docs/img/`), are not covered by it: all
+rights reserved ([hexa-claude-mod/art/LICENSE.md](hexa-claude-mod/art/LICENSE.md)).
