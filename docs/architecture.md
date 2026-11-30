@@ -74,7 +74,7 @@ flowchart TB
 | `account/` | Usage and limits, Status, settings per account, the cross-session cache |
 | `config/` | What the person configures: the layout, custom extensions and their examples, updates |
 | `ext/` | Everything about one service in one place; `ext/index.ts` walks the registry; `sdk.ts` and `reader.ts` the contract extensions import |
-| `world/` | The World every surface draws from (`read.ts`), and the demo's (`demo.ts`) |
+| `world/` | The World every surface draws from (`read.ts`), and the made-up one the pictures are drawn from (`demo.ts`, a stub in the published plugin) |
 | `pane/` | The pane: `context.tsx` gathers the data, `cards.tsx` the table of cards, one file per card, `ui.tsx` the shared elements, `actions.ts` the presses |
 | `ui/` | The surfaces beside the pane: the avatar, the band above the prompt, the right-click menu row, drawing constants |
 | `test/` | The suites, the test kit, the services golden file (not in a public release) |

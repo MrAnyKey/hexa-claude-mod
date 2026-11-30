@@ -33,7 +33,7 @@ In Claude Code:
 /hexa on
 ```
 
-Then `/hexa demo` for a tour with made-up data. The pane is off until you turn it on. Channels, requirements and a
+The pane is off until you turn it on. Channels, requirements and a
 company-wide rollout: [docs/install.md](docs/install.md).
 
 ## A tour

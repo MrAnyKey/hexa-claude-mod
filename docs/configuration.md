@@ -86,5 +86,4 @@ Changing it:
 | `/hexa refresh` | fetch everything now (also ↻ in the Now card) |
 | `/hexa layout [reset]` | the layout file, or the default back |
 | `/hexa extensions [add <name> \| sync]` | what is loaded; make an example; copy TypeScript ones in now |
-| `/hexa demo [quiet] [hold] [n] [moods]` | the product tour with made-up data |
 | `/hexa debug on` / `off` | write what the pane does (every scroll move, render, press and focus move) to `~/.hexa/debug/pane.log`, to send with a bug report |
