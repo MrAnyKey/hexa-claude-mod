@@ -229,7 +229,9 @@ export function nowCard(cx: Cx) {
     )
   }
   // What she says while Anime extras are off: one line in her tone, a press where it does something.
-  if (saying) {
+  // Her words about a version repeat the Now card's own update row (live in the promo's frames: two near-identical
+  // green lines with Anime extras off): the row stays, her line goes; its press already puts /reload-plugins in the box.
+  if (saying && !((newer || update) && /^Hexa \S+ /.test(saying.text))) {
     const tone = saying.tone === 'red' ? 'error' : saying.tone === 'amber' ? 'warning' : saying.tone === 'green' ? 'success' : 'subtle'
     const act = offerSaid(saying) ? { label: 'update', press: sayPress(saying) } : saying.copy ? { label: 'copy', press: sayPress(saying) } : undefined
     nowRows.push(Row('now-say', [said('now-say', `${saying.text}${saying.sub ? ` · ${saying.sub}` : ''}`, tone, act)], { hover: false }))
