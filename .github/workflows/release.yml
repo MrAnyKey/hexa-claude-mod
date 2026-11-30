@@ -1,0 +1,71 @@
+# A GitHub release for every version tag the release pipeline pushes (vX.Y.Z on main, vX.Y.Z-dev.N on dev): a
+# prerelease for a dev build. The notes say which channel it is on, how to install it, and the checks the build passed
+# (the commit's "Check:" lines).
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in v[0-9]*) ;; *) echo "not a version tag: $TAG"; exit 0 ;; esac
+          version=${TAG#v}
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+            echo "release $TAG exists"
+            exit 0
+          fi
+          sha=$(gh api "repos/$REPO/commits/$TAG" --jq .sha)
+          # shellcheck disable=SC2016 # the backticks are Markdown, not a command
+          checks=$(gh api "repos/$REPO/commits/$sha" --jq .commit.message | sed -n 's/^Check: \([^ ]*\) | \(.*\)$/- `\1`: \2/p')
+          notes=$(mktemp)
+          case "$version" in
+            *-dev.*)
+              prerelease=--prerelease
+              {
+                echo "A dev build of Hexa, from the \`dev\` branch: every build to try, before a release."
+                echo
+                echo '```'
+                echo "/plugin marketplace add https://github.com/$REPO.git#dev"
+                echo '/plugin install hexa@hexa-dev'
+                echo '```'
+              } > "$notes"
+              ;;
+            *)
+              prerelease=--latest
+              {
+                echo "Hexa $version, a release on the stable channel (\`main\`)."
+                echo
+                echo '```'
+                echo "/plugin marketplace add $REPO"
+                echo '/plugin install hexa@hexa'
+                echo '```'
+              } > "$notes"
+              ;;
+          esac
+          {
+            echo
+            echo "An installed Hexa offers the update itself. Channels and requirements: [docs/install.md](https://github.com/$REPO/blob/main/docs/install.md)."
+            if [ -n "$checks" ]; then
+              echo
+              echo 'Checks this build passed before it was published:'
+              echo
+              echo "$checks"
+            fi
+          } >> "$notes"
+          gh release create "$TAG" --repo "$REPO" --verify-tag --title "Hexa $version" --notes-file "$notes" "$prerelease"
+          echo "release $TAG created"

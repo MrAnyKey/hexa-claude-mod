@@ -1,0 +1,43 @@
+# The checks a build passed before it was published: the release pipeline runs them elsewhere and names each one in the
+# commit's message ("Check: <context> | <description>"); this job turns those lines into commit statuses on that commit,
+# with the job's own token.
+name: statuses
+
+on:
+  push:
+    branches: [main, dev]
+
+permissions: {}
+
+jobs:
+  statuses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Post the checks named in the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          n=0
+          while IFS= read -r line; do
+            case "$line" in
+              'Check: '*) ;;
+              *) continue ;;
+            esac
+            rest=${line#Check: }
+            ctx=${rest%% | *}
+            desc=${rest#* | }
+            [ "$desc" = "$rest" ] && desc=
+            case "$ctx" in hexa/*) ;; *) echo "skipped: $ctx"; continue ;; esac
+            gh api --method POST "repos/$REPO/statuses/$SHA" \
+              -f state=success -f context="$ctx" -f description="${desc:0:140}" > /dev/null
+            echo "status: $ctx"
+            n=$((n + 1))
+          done <<< "$MESSAGE"
+          echo "$n statuses"

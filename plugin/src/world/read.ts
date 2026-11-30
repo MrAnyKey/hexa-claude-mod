@@ -1,0 +1,87 @@
+import type { SpItem, AwsUse, MrSnapshot, MrTarget, SpAccess, SpAgent, SpCommitPipe, SpCost, SpCreative, SpFocus, SpKid, SpLayout, SpLink, SpLive, SpMade, SpRisk, SpStep, SpTicket, SpTokens } from '../../types'
+import { readAgents } from '../work/agents'
+import { readKids, readTokens } from '../work/children'
+import { readAccess, readAwsProfiles, readCommitPipe, readCost, readItems, readFocus, readFold, readLinks, readLive, readMade, readMood, readPlan, readRecaps, readSnapshots, readSpeak, readTargets, readTicketOrder, readTickets, readUsed } from '../engine/state'
+import { readCreative } from '../ext/core/creative/renders'
+import { DEFAULT_LAYOUT, readLayout } from '../config/layout'
+import { OPT } from '../shared/opts'
+import { readRisks } from '../warn/risk'
+import { readSubs } from '../work/subagents'
+import { demoScene } from './demo'
+import type { DemoScene } from './demo'
+
+// The World: everything the pane and the band draw from, read once per render. It is the session's own, or, while
+// /hexa demo runs, the scenario's made-up one (demoWorld): the cards never ask which, so nothing of the session can
+// show in a recording, and a new piece of state is wired here once.
+
+export type Settings = { showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean }
+export type World = {
+  targets: MrTarget[]
+  snaps: Record<string, MrSnapshot>
+  links: SpLink[]
+  tickets: Record<string, SpTicket>
+  ticketOrder: string[]
+  access: SpAccess[]
+  aws: AwsUse[]
+  used: Record<string, number>
+  cost: SpCost | null
+  plan: SpStep[]
+  made: SpMade[]
+  focus: SpFocus
+  commit: SpCommitPipe | null
+  creative: SpCreative
+  agents: SpAgent[]
+  kids: SpKid[]
+  risks: SpRisk[]
+  tokens: SpTokens
+  subs: SpAgent[]
+  layout: SpLayout
+  live: SpLive
+  // Extensions' own data, by extension and key (items.ts).
+  items: Record<string, Record<string, SpItem>>
+  // The pane's own folds and tabs (the person's, whatever the world), with a scenario's opened over them.
+  folds: Record<string, boolean>
+  mood: { state: string; at: number; tool?: string }
+  speak: { text: string; sub: string; tone: string; at: number; copy?: string } | null
+  // The session's wrap-up notes, newest first.
+  recaps: { text: string; at: number }[]
+  // A newer Hexa in the marketplace.
+  update: string
+  settings: Settings
+  // The scenario this is, while the demo runs.
+  demo: (DemoScene & { index: number; count: number; held: boolean }) | null
+}
+
+export async function readWorld($: any): Promise<World> {
+  const [targets, snaps, links, tickets, ticketOrder, access, aws, used, cost, plan, made, focus, commit, folds] = await Promise.all([
+    readTargets($), readSnapshots($), readLinks($), readTickets($), readTicketOrder($), readAccess($), readAwsProfiles($), readUsed($), readCost($), readPlan($), readMade($), readFocus($), readCommitPipe($), readFold($),
+  ])
+  const [creative, agents, kids, risks, tokens, subs, layout, live, mood, speak, recaps, items] = await Promise.all([
+    readCreative($), readAgents($), readKids($), readRisks($), readTokens($), readSubs($), readLayout($), readLive($), readMood($), readSpeak($), readRecaps($), readItems($),
+  ])
+  const own: World = {
+    targets, snaps, links, tickets, ticketOrder, access, aws, used, cost, plan, made, focus, commit, creative, agents, kids, risks, tokens, subs,
+    layout: layout.layout, live, items, folds, mood, speak, recaps, update: live.update, settings: { ...OPT }, demo: null,
+  }
+  const scene = demoScene()
+  return scene ? demoWorld(scene, own) : own
+}
+
+// A scenario's world: all of it made up but what belongs to the pane itself (its folds, its version, what Hexa is
+// doing), with the default layout so every scenario finds its card where the tour expects it.
+export function demoWorld(scene: NonNullable<ReturnType<typeof demoScene>>, own: World): World {
+  // The scenario's fields by the World's names; the rest made up here or the pane's own.
+  const { open, risks, tokens, items, settings, ...same } = scene.world
+  return {
+    ...same, creative: scene.cr, agents: scene.ag, kids: scene.kids, subs: scene.ag, risks: risks ?? [],
+    tokens: tokens ?? { input: 12_000, cacheWrite: 380_000, cacheRead: 9_400_000, output: 160_000 },
+    layout: DEFAULT_LAYOUT,
+    live: own.live,
+    // The scenario's, never the session's: nothing an extension read shows in a recording.
+    items: items ?? {},
+    folds: { ...own.folds, ...open },
+    recaps: [],
+    settings: settings ?? own.settings,
+    demo: scene,
+  }
+}

@@ -1,0 +1,54 @@
+import { showPet } from '../ui/avatar'
+import { PANE_NATIVE } from '../shared/constants'
+import { updateLive } from '../engine/state'
+
+// Settings: the plugin's userConfig is shared by every Claude reading this config folder (two desktop
+// accounts included), so each account keeps its own choices over it, by the session's organisation.
+export type Opts = { sessionPane: boolean; showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean }
+
+export const BASE: Opts = { sessionPane: false, showAvatar: false, avatarSpeech: true, progressBand: false, paneButton: false, autoUpdate: false }
+
+// Whether the pane runs in this session: its hooks are registered, but this account may have it off.
+export let RUNNING = false
+
+export let ORG = ''
+
+const acctKey = (org: string) => `settings:account:${org || 'default'}`
+
+export const AVATAR = 'Hexa'
+
+export async function loadOpts($: any) {
+  ORG = (await $.env.get('CLAUDE_CODE_ORGANIZATION_UUID').catch(() => undefined)) || ''
+  const acct = ((await $.store.get(acctKey(ORG)).catch(() => undefined)) ?? {}) as Partial<Opts>
+  const all = { ...BASE, ...acct }
+  Object.assign(OPT, { showAvatar: all.showAvatar === true, avatarSpeech: all.avatarSpeech !== false, progressBand: all.progressBand === true, paneButton: all.paneButton === true, autoUpdate: all.autoUpdate === true })
+  RUNNING = BASE.sessionPane && all.sessionPane !== false
+}
+
+// The plugin's own userConfig row, as the /config menu would set it (the module reloads with it).
+async function setGlobal($: any, field: string, value: boolean | string) {
+  const rows = await $.config.list()
+  const row = rows.find((r: any) => r.key.startsWith('hexa') && r.key.endsWith(`.${field}`))
+  if (row) await $.config.set({ key: row.key, value })
+}
+
+export async function setOpt($: any, field: keyof Opts, value: boolean | string) {
+  const key = acctKey(ORG)
+  const cur = ((await $.store.get(key).catch(() => undefined)) ?? {}) as Partial<Opts>
+  await $.store.set(key, { ...cur, [field]: value })
+  // The hooks load only while the shared switch is on, so turning the pane on anywhere turns that on too.
+  if (field === 'sessionPane' && value === true && !BASE.sessionPane) return setGlobal($, 'sessionPane', true)
+  await loadOpts($)
+  if (field === 'sessionPane' && !RUNNING) await $.ui.close({ id: PANE_NATIVE }).catch(() => {})
+  if (field === 'showAvatar' && value === true) await showPet($)
+  if (field === 'showAvatar' && value === true) await registerSay($).catch(() => {})
+  await updateLive($, l => ({ ...l, opts: { ...OPT, sessionPane: RUNNING } }))
+}
+
+// /hexa-say, listed while the avatar is on: at start, or when she is switched on later.
+export async function registerSay($: any) {
+  await $.command.register({ name: 'hexa-say', description: 'Make the avatar say a line', argumentHint: 'prod | read | ask | <text>' })
+}
+
+export { OPT } from '../shared/opts'
+import { OPT } from '../shared/opts'

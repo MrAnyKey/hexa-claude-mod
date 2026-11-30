@@ -1,0 +1,100 @@
+import type { Cx } from './context'
+import { OPT } from '../account/settings'
+import { LOOK } from './ui'
+
+// The plugin's options without /config; closed by default.
+export function settingsCard(cx: Cx) {
+  const { Box, Text, Button, defaults, isOpen, S, Col, Flex, T, Row, Card, Header, blocks } = cx
+  const O = cx.world.settings
+  // /hexa demo: the scenario's switches (in the World), and presses that change nothing (demo.ts).
+  const demoPress = () => cx.act.toast('Demo: nothing is changed')
+  const ch = cx.live.channel || (cx.demo ? 'stable' : '')
+  const asking = Date.now() - cx.live.closeAskAt < 5000
+  // What each switch does: an ⓘ by its label shows it on hover (no grey line under every row), as the Usage
+  // tab's tips do: a card opening upward over what is above, in the pane's raised fill.
+  const TIP: Record<string, string> = {
+    'set-pane': 'The Hexa pane for this account. Off turns it off here; /hexa on brings it back.',
+    'set-avatar': 'Hexa the avatar: moods that follow the work, her face in the band, speech clouds. Off removes all of it.',
+    'set-band': 'One line above the prompt with what needs a glance: a risky call, a waiting session, a failed pipeline, helpers at work, a limit near.',
+    'set-button': 'A ⬡ Hexa button above the prompt while the pane is closed.',
+    'set-channel': 'Stable gets releases only; Dev gets every build to try. A switch installs the other channel, carries your settings over, then asks for /reload-plugins.',
+    'set-update': 'Put a new version in by itself as soon as the marketplace has one (checked every 30 minutes). Off: the Now card offers it in green, one press.',
+    'set-speech': 'Her speech clouds: prod commands, a question waiting for you, a new version. Needs Anime extras.',
+  }
+  const TIP_W = Math.max(24, cx.innerCols - 6)
+  const INFO = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.75" fill="none" stroke="#8a8a8a" stroke-width="1.2"/><circle cx="7" cy="4.4" r="0.85" fill="#8a8a8a"/><path d="M7 6.3v4" stroke="#8a8a8a" stroke-width="1.3" stroke-linecap="round"/></svg>'
+  const Label = (key: string, label: string, dim: boolean) => (
+    <Box key={`${key}-lb`} position="relative" flexDirection="row" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
+      {T(`${key}-t`, label, { size: 'footnote', color: dim ? 'inactive' : 'text' })}
+      {TIP[key] ? S(`${key}-tr`, INFO, 14, 14, TIP[key]) : null}
+      {TIP[key] ? (
+        <Box position="absolute" bottom={1} left={0} width={TIP_W} display="none" hover={{ display: 'flex' }} paddingX={1} paddingY={LOOK.air} backgroundColor={LOOK.raised}>
+          <Text key={`${key}-tt`} size="footnote" color="subtle">{TIP[key]}</Text>
+        </Box>
+      ) : null}
+    </Box>
+  )
+  // `say`: a line under the row for a moment that matters (the pane's close confirm), not a description.
+  const SRow = (key: string, label: string, right: any, dim = false, say?: string) => [
+    Row(key, [Col(`${key}-i`, 2, null), Flex(`${key}-l`, Label(key, label, dim)), right], { hover: false }),
+    say ? Row(`${key}-sub`, [Col(`${key}-si`, 2, null), T(`${key}-st`, say, { size: 'caption', color: 'inactive' })], { hover: false }) : null,
+  ]
+  // On | Off as two native buttons, the current one primary; `ask` swaps them for one confirm button.
+  const Toggle = (key: string, isOn: boolean, press0: () => any, ask?: string) => {
+    const press = cx.demo ? demoPress : press0
+    return (
+      <Box key={key} flexShrink={0} flexDirection="row" alignItems="center" columnGap={1}>
+        {ask ? (
+          <Button key={`${key}-ask`} variant="primary" onPress={press}>{ask}</Button>
+        ) : (
+          [
+            <Button key={`${key}-on`} variant={isOn ? 'primary' : 'secondary'} onPress={isOn ? () => {} : press}>On</Button>,
+            <Button key={`${key}-off`} variant={isOn ? 'secondary' : 'primary'} onPress={isOn ? press : () => {}}>Off</Button>,
+          ]
+        )}
+      </Box>
+    )
+  }
+  defaults['card-set'] = false
+  const GEAR = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16"><g fill="none" stroke="#a0a0a0" stroke-width="1.4" stroke-linejoin="round"><path d="M6.9 1.5h2.2l.4 1.8 1.3.6 1.6-1 1.5 1.5-1 1.6.6 1.3 1.8.4v2.2l-1.8.4-.6 1.3 1 1.6-1.5 1.5-1.6-1-1.3.6-.4 1.8H6.9l-.4-1.8-1.3-.6-1.6 1-1.5-1.5 1-1.6-.6-1.3-1.8-.4V6.9l1.8-.4.6-1.3-1-1.6 1.5-1.5 1.6 1 1.3-.6z"/><circle cx="8" cy="8" r="2.2"/></g></svg>`
+  const head = Header('h-set', Col('h-set-m', 2, S('h-set-g', GEAR, 14, 14, 'settings')), 'Settings', [T('h-set-s', 'this account', { size: 'footnote', color: 'subtle' })])
+  const rows: any[] = isOpen('card-set', false)
+    ? [
+        ...SRow(
+          'set-pane',
+          'Session pane',
+          Toggle('set-pane-t', true, asking ? () => cx.act.setOpt('sessionPane', false) : cx.act.askClose, asking ? 'Close pane?' : undefined),
+          false,
+          asking ? 'turns the pane off · /hexa on brings it back' : undefined,
+        ),
+        ...SRow('set-avatar', 'Anime extras (Hexa)', Toggle('set-avatar-t', O.showAvatar, async () => {
+            // Switching her on: she plays her entrance and greets once she wakes (actions.ts greet).
+            await cx.act.greet()
+            await cx.act.setOpt('showAvatar', !OPT.showAvatar)
+          })),
+        ...SRow('set-band', 'Progress band', Toggle('set-band-t', O.progressBand, () => cx.act.setOpt('progressBand', !OPT.progressBand))),
+      ...SRow('set-button', 'Hexa button above the prompt', Toggle('set-button-t', O.paneButton, () => cx.act.setOpt('paneButton', !OPT.paneButton))),
+        // The release channel: Stable | Dev as the switches are drawn; a folder-loaded Hexa has none to switch, and
+        // the demo draws Stable as an installed copy would (a press there only toasts).
+        ...SRow(
+          'set-channel',
+          'Channel',
+          ch ? (
+            <Box key="set-channel-t" flexShrink={0} flexDirection="row" alignItems="center" columnGap={1}>
+              <Button key="set-ch-s" variant={ch === 'stable' ? 'primary' : 'secondary'} onPress={ch === 'stable' ? () => {} : cx.act.channel('stable')}>Stable</Button>
+              <Button key="set-ch-d" variant={ch === 'dev' ? 'primary' : 'secondary'} onPress={ch === 'dev' ? () => {} : cx.act.channel('dev')}>Dev</Button>
+            </Box>
+          ) : T('set-channel-n', 'loaded from a folder', { size: 'caption', color: 'inactive' }),
+          !ch,
+        ),
+        ...SRow('set-update', 'Update automatically', Toggle('set-update-t', O.autoUpdate, () => cx.act.setOpt('autoUpdate', !OPT.autoUpdate))),
+        ...SRow(
+          'set-speech',
+          'Avatar speech',
+          O.showAvatar ? Toggle('set-speech-t', O.avatarSpeech, () => cx.act.setOpt('avatarSpeech', !OPT.avatarSpeech)) : T('set-speech-n', 'needs anime extras', { size: 'caption', color: 'inactive' }),
+          !O.showAvatar,
+        ),
+      ].filter(Boolean)
+    : []
+  blocks.push([Card('c-set', rows, head)])
+}

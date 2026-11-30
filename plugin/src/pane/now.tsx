@@ -1,0 +1,294 @@
+import { FIRST, INTRO_MS, LOADED_AT, PET, SLEEP_MS, introSvg, sistersSvg } from '../ui/avatar'
+import type { SisterOf } from '../ui/avatar'
+import { SPEAK_MS } from '../shared/constants'
+import { LOGOS, V7_SPEECH, V7_SPIN, ago, clip, dur, esc, hm } from '../ui/draw'
+import type { Cx } from './context'
+import { PROD_IDLE_MS, kubeLately, splitProfile } from '../warn/prod'
+import { AVATAR } from '../account/settings'
+import { money } from '../account/usage'
+import { hotCount, hotRisk } from '../warn/risk'
+import { demoQuiet } from '../world/demo'
+import { BOX, LOOK } from './ui'
+
+const FONT = "'Segoe UI',-apple-system,system-ui,sans-serif"
+
+function toolBadge(logo: string): string {
+  const inner = logo.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4" fill="#1e1e1e" stroke="#3a3a3a" stroke-width="1.2"/><g transform="translate(5.5 5.5) scale(0.54)">${inner}</g></svg>`
+}
+
+const FABLE_SHOWN_AT = 70
+
+// Her entrance, drawn once per entrance and kept as it is: the renderer restarts SVG animations whenever the source
+// changes, so redraws while she comes in (new data, her mood) keep the same picture and she rises in smoothly.
+let shown: { at: number; svg: string } | null = null
+function entrance(petState: string, loadedAt: number): string {
+  if (shown?.at !== loadedAt)
+    shown = { at: loadedAt, svg: introSvg(FIRST.sleeping ?? FIRST.idle!, (petState === 'sleeping' ? FIRST.sleeping : FIRST[petState]) ?? FIRST.idle!) }
+  return shown.svg
+}
+
+export function nowCard(cx: Cx) {
+  // When her frames were loaded: this load's start, or when she was switched on (live, so it redraws).
+  const loadedAt = Math.max(cx.live.petAt, LOADED_AT)
+  const { Box, Text, Button, Svg, acc, aws, u, c, pl, fc, prod, innerCols, defaults, isOpen, S, Pill, Mark, Col, Flex, T, Row, TitleToggle, Tile, Card, blocks } = cx
+  const kube = kubeLately(u) ? acc.find(a => a.name === 'kube') : undefined
+  const latest = aws[0] ? splitProfile(aws[0].name) : null
+  // Prod: a small pill by the title always; the avatar says more only when something happens.
+  const dw = cx.demo?.world
+  // Anime extras as the account set them, or as the scenario shows them; her name is Hexa in the demo.
+  const avatarOn = cx.world.settings.showAvatar
+  const sp0 = cx.world.speak
+  const fresh = sp0 && Date.now() - sp0.at < SPEAK_MS ? sp0 : null
+  // Her cloud with Anime extras on; with them off, the same words as one line under the tiles.
+  const speaking = avatarOn && cx.world.settings.avatarSpeech ? fresh : null
+  const saying = !avatarOn ? fresh : null
+  // The title's pill: the worst of the prod context and the risky actions of the last minutes (risk.ts), red first,
+  // with how many more there were. The pill (and her cloud) is the whole warning: no list of past ones.
+  const hot = hotRisk(cx.risks)
+  const more = hotCount(cx.risks) - 1
+  const prodPill =
+    hot && (hot.level === 'red' || !prod?.isWrite)
+      ? Pill('now-prod', `${hot.level === 'red' ? 'DANGER' : 'CAUTION'} · ${hot.label}${more > 0 ? ` +${more}` : ''}`, hot.level === 'red' ? 'red' : 'amber')
+      : prod
+        ? Pill('now-prod', prod.isWrite ? 'PROD · write' : 'PROD · read', prod.isWrite ? 'red' : 'amber')
+        : null
+  let prodDialog: any = null
+  // The press on the green offer: the line under the tiles and her green cloud about a version run the same thing.
+  const updatePress = () => (dw ? cx.act.toast('Demo: nothing is updated') : cx.live.newer || cx.live.updateStep === 'installed' ? cx.act.reload() : cx.act.update())
+  // A press on what she says: a version's offer runs it; a command she names is copied.
+  const offerSaid = (sp: { text: string; tone: string } | null) => !!sp && sp.tone === 'green' && /^Hexa \S+ is /.test(sp.text) && !!(cx.world.update || cx.live.newer)
+  const sayPress = (sp: { text: string; tone: string; copy?: string }) => (press: any) => {
+    if (sp.copy) cx.act.copy(sp.copy)(press)
+    if (offerSaid(sp)) updatePress()
+  }
+  if (speaking && Svg) {
+    // Cloud under the tiles, tail up to the avatar; it takes its own place, so it covers nothing.
+    const edge = speaking.tone === 'red' ? '#ef6a5f' : speaking.tone === 'amber' ? '#e5a54b' : speaking.tone === 'gold' ? '#e6d3a3' : speaking.tone === 'green' ? '#62c073' : '#c4c4c4'
+    // A line set to start later (her greeting while she wakes) waits that long before typing in.
+    const wait = Math.max(0, (speaking.at - Date.now()) / 1000)
+    const maxW = Math.max(200, Math.round((innerCols - 14) * 7.5))
+    const main = clip(speaking.text, Math.floor((maxW - 28) / 7.4))
+    const sub = clip(speaking.sub, Math.floor((maxW - 28) / 6.4))
+    const W = Math.min(maxW, Math.round(Math.max(main.length * 7.4, sub.length * 6.4) + 40))
+    // its tail's height
+    const t = 8
+    const body = sub ? 42 : 26
+    const H = t + body + 1
+    const cloud =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
+      `<g opacity="${wait ? 0 : 1}">${wait ? `<animate attributeName="opacity" from="0" to="1" begin="${wait}s" dur="0.05s" fill="freeze"/>` : ''}` +
+      `<path d="M9 ${t} H12 L5 1 L24 ${t} H${W - 9} Q${W - 1} ${t} ${W - 1} ${t + 8} V${H - 9} Q${W - 1} ${H - 1} ${W - 9} ${H - 1} H9 Q1 ${H - 1} 1 ${H - 9} V${t + 8} Q1 ${t} 9 ${t} Z" fill="#232323" stroke="${edge}" stroke-width="1.5" stroke-linejoin="round"/>` +
+      `<g>` +
+      `<text x="${W / 2}" y="${t + (sub ? 18 : body / 2 + 5)}" text-anchor="middle" font-size="13" font-weight="600" font-family="${FONT}" fill="${edge}">${esc(main)}</text>` +
+      (sub ? `<text x="${W / 2}" y="${t + 34}" text-anchor="middle" font-size="11.5" font-family="${FONT}" fill="#a0a0a0">${esc(sub)}</text>` : '') +
+      `</g></g></svg>`
+    prodDialog = (
+      // Over the rows under the tiles, beside her, taking no room of its own (the card doesn't move when she speaks).
+      <Box key="now-dialog" position="absolute" top={5} left={13}>
+        {offerSaid(speaking) || speaking.copy ? (
+          // Her cloud about a new version is the offer's press too: a picture cannot be pressed, a plain Button can.
+          <Button key="now-dialog-b" plain hover={LOOK.noChip} onPress={sayPress(speaking)}>
+            <Svg key="now-dialog-s" source={cloud} alt={`${speaking.text}${speaking.sub ? ` — ${speaking.sub}` : ''}`} width={W} height={H} />
+          </Button>
+        ) : (
+          <Svg key="now-dialog-s" source={cloud} alt={`${speaking.text}${speaking.sub ? ` — ${speaking.sub}` : ''}`} width={W} height={H} />
+        )}
+      </Box>
+    )
+  }
+  const doneN = pl.filter(x => x.status === 'completed').length
+  const cur = pl.find(x => x.status === 'in_progress')
+  const lastWrap = cx.world.recaps[0]?.at ?? 0
+  const freshAsk = !cur && fc.at > lastWrap && lastWrap > 0
+  const stepText = cur ? cur.content : freshAsk ? 'New request · not planned yet' : pl.length && doneN === pl.length ? 'All steps done' : pl.length ? `Paused · ${pl.find(x => x.status === 'pending')?.content ?? 'next step'}` : 'Nothing planned yet'
+  const PAUSE = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16"><rect x="4" y="3" width="3" height="10" rx="1" fill="#8a8a8a"/><rect x="9" y="3" width="3" height="10" rx="1" fill="#8a8a8a"/></svg>'
+  const CHECK = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16"><path d="M4.5 8.5l2.3 2.3 4.7-5.3" fill="none" stroke="#62c073" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  const ask = fc.prompt ? fc.prompt.replace(/\s+/g, ' ') : ''
+  const nowRows: any[] = [
+    Row('now-t', [
+      // Room for the avatar's head, which rises from the tile below into this row.
+      <Box key="now-mark" width={c && avatarOn ? 13 : 0} {...BOX.fixed} />,
+      // Her name in a small speech bubble, its tail pointing back at her.
+      c && avatarOn && Svg
+        ? (() => {
+            const nm = dw ? 'Hexa' : AVATAR
+            // whole cells, so the layout adds no blank space after it
+            const W = Math.ceil((nm.length * 7.4 + 22) / 7.5) * 7.5
+            const src =
+              `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="20" viewBox="0 0 ${W} 20">` +
+              `<path d="M14 1.5 H${W - 8} Q${W - 1.5} 1.5 ${W - 1.5} 8 V12 Q${W - 1.5} 18.5 ${W - 8} 18.5 H14 Q8 18.5 8 13 L1.5 14 L8 8.5 Q8 1.5 14 1.5 Z" fill="#232323" stroke="#e6d3a3" stroke-width="1.2" stroke-linejoin="round"/>` +
+              `<text x="${W / 2 + 3}" y="14" text-anchor="middle" font-size="11.5" font-weight="600" font-family="${FONT}" fill="#e6d3a3">${esc(nm)}</text></svg>`
+            return <Svg key="now-name" source={src} alt={nm} width={W} height={20} />
+          })()
+        : null,
+      <Box key="now-tb" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row">
+        {TitleToggle('now-tt', fc.title || 'This session', 'card-now', 'heading')}
+      </Box>,
+      prodPill,
+      <Button key="now-refresh" plain dimColor hover={LOOK.noChip} onPress={cx.act.refresh}>{cx.live.refreshing ? '…' : '↻'}</Button>,
+    ], { hover: false }),
+  ]
+  if (c) {
+    const LIMIT_NAME: Record<string, string> = { five_hour: '5-hour', seven_day: 'Weekly', seven_day_opus: 'Weekly Opus', seven_day_sonnet: 'Weekly Sonnet', seven_day_fable: 'Weekly Fable', spend_limit: 'Spend' }
+    const tiles: any[] = []
+    tiles.push(Tile('now-tile-session', 'Session', `$${c.usd.toFixed(2)} est.`, [dur(Date.now() - c.startedAt), c.plan].filter(Boolean).join(' · ')))
+    for (const l of c.limits ?? []) {
+      // The weekly Fable limit shows only once it runs low (the warning level).
+      if (l.kind === 'seven_day_fable' && l.pct < FABLE_SHOWN_AT) continue
+      const reset = l.resetsAt ? new Date(l.resetsAt) : null
+      const sub = reset ? (reset.getTime() - Date.now() < 86400000 ? `resets ${hm(reset.getTime())}` : `resets ${reset.toLocaleDateString('en-GB', { weekday: 'short' })} ${hm(reset.getTime())}`) : ''
+      tiles.push(Tile(`now-tile-${l.kind}`, LIMIT_NAME[l.kind] ?? l.kind.replace(/_/g, ' '), `${Math.round(l.pct)}% used`, sub, l.pct >= 90 ? 'error' : l.pct >= 70 ? 'warning' : undefined))
+    }
+    // Enterprise spend or extra usage: the month's spend against the org's limit
+    const ex = c.extra
+    if (ex && (ex.enabled || ex.used != null)) {
+      const pct = ex.pct != null ? Math.round(ex.pct) : ex.limit ? Math.round(((ex.used ?? 0) / ex.limit) * 100) : null
+      const value = ex.used != null ? (ex.limit ? `${money(ex.used, ex.currency)} of ${money(ex.limit, ex.currency)}` : money(ex.used, ex.currency)) : pct != null ? `${pct}% used` : 'on'
+      tiles.push(Tile('now-tile-extra', /enterprise/i.test(c.plan ?? '') ? 'Monthly spend' : 'Extra usage', value, pct != null ? `${pct}% of the month\u2019s limit` : 'this month', pct != null && pct >= 90 ? 'error' : pct != null && pct >= 70 ? 'warning' : undefined))
+    }
+    // Hexa takes the first tile; idle after a quiet minute, asleep after ten.
+    const md0 = cx.world.mood
+    const quiet = Date.now() - (md0.at || 0)
+    const base = quiet > SLEEP_MS ? 'sleeping' : ['success', 'error', 'listening'].includes(md0.state) && quiet > 60_000 ? 'idle' : md0.state
+    // Any work while the session holds a production write role shows the careful pose.
+    const working = ['working-terminal', 'editing', 'thinking', 'reading', 'searching', 'delegating'].includes(base)
+    // Under a production role she is on guard (red aura for a write role, amber for read-only); while a subagent or a
+    // session it started works, her sisters work beside her (a pending question and production still come first),
+    // one per helper: subagents in teal, sessions it started in amber, each with her tool.
+    const liveAg = cx.ag.filter(a => !a.endedAt && /^(pending|running|waiting|idle)$/.test(a.status))
+    const workingKids = cx.kids.filter((k: any) => k.state === 'working')
+    const agentsLive = liveAg.length > 0 || (!dw && cx.live.busyKids) || workingKids.length > 0
+    // A risky action just now puts her on guard as prod work does: red aura for a dangerous one, amber for a write.
+    const guard = hot ? (hot.level === 'red' ? 'prod' : PET['prod-read'] ? 'prod-read' : 'prod') : null
+    const petState = guard ? guard : prod && working ? (prod.isWrite ? 'prod' : PET['prod-read'] ? 'prod-read' : base) : agentsLive && base !== 'waiting-for-you' && PET.agents ? 'agents' : PET[base] ? base : 'idle'
+    const sisterList: SisterOf[] = [
+      ...liveAg.map(a => ({ kind: 'agent' as const, ...(a.kind ? { tool: a.kind } : {}) })),
+      ...workingKids.map((k: any) => ({ kind: 'session' as const, ...(k.kind ? { tool: k.kind } : {}) })),
+    ]
+    const sisters = petState === 'agents' ? sistersSvg(sisterList, LOGOS) : null
+    const intro = !dw && Date.now() - loadedAt < INTRO_MS
+    nowRows.push(
+      <Box key="now-tiles" position="relative" {...BOX.section} flexDirection="row" paddingTop={avatarOn ? "sm" : 0}>
+        {/* The avatar is larger than its tile and rises above it. */}
+        {avatarOn && PET.idle ? (
+            <Box key="now-pet" position="relative" width={13} height={3} {...BOX.fixed} backgroundColor={LOOK.inset}>
+              <Box key="now-pet-a" position="absolute" top={-2} left={0}>
+                {intro
+                  ? S('now-pet-s', entrance(petState, loadedAt), 100, 100, 'avatar: appears')
+                  : S('now-pet-s', (petState === 'agents' && sisters) || PET[petState] || PET.idle!, 100, 100, petState === 'agents' ? `avatar: with ${sisterList.length} ${sisterList.length === 1 ? 'sister' : 'sisters'}` : `avatar: ${petState}`)}
+              </Box>
+              {/* The tool she works with, a badge up by her head while she is on it. */}
+              {/* Not while she comes in: a new element beside her picture restarts its animation, and she rose in again. */}
+              {!intro && md0.tool && LOGOS[md0.tool] && !['idle', 'sleeping'].includes(petState) && quiet < 60_000 ? (
+                <Box key="now-pet-b" position="absolute" top={-2} left={10}>
+                  {S('now-pet-bs', toolBadge(LOGOS[md0.tool]!), 24, 24, `working with ${md0.tool}`)}
+                </Box>
+              ) : null}
+            </Box>
+        ) : null}
+        {tiles}
+      </Box>,
+    )
+  }
+  // A newer mod on disk: below the tiles, clear of the avatar that rises above them; one press reloads it.
+  const newer = dw ? '' : cx.live.newer
+  const update = cx.world.update
+  if (newer)
+    nowRows.push(
+      Row('now-new', [
+        <Button key="now-new-b" plain hover={LOOK.noChip} onPress={cx.act.reload}>
+          <Text size="footnote" color="success">{`Hexa ${newer} is ready · press to reload`}</Text>
+        </Button>,
+      ], { hover: false }),
+    )
+  // A newer version in its marketplace (update.ts): one press puts it in, its step in the line, and once installed
+  // /reload-plugins waits in the prompt box for the person's Enter.
+  else if (update) {
+    const step = dw ? '' : cx.live.updateStep ?? ''
+    nowRows.push(
+      Row('now-upd', [
+        !dw && cx.live.updating ? (
+          <Box key="now-upd-i" flexDirection="row" alignItems="center" columnGap={1}>
+            {S('now-upd-s', V7_SPIN, 14, 14, 'updating')}
+            <Text size="footnote" color="inactive">{`Updating Hexa to ${update} · installing…`}</Text>
+          </Box>
+        ) : step === 'installed' ? (
+          <Button key="now-upd-r" plain hover={LOOK.noChip} onPress={cx.act.reload}>
+            <Text size="footnote" color="success">{`Hexa ${update} installed · press Enter to reload`}</Text>
+          </Button>
+        ) : (
+          // In the demo the line is only shown: a press updates nothing.
+          <Button key="now-upd-b" plain hover={LOOK.noChip} onPress={updatePress}>
+            <Text size="footnote" color={step.startsWith('failed') ? 'warning' : 'success'}>
+              {step.startsWith('failed') ? `Hexa ${update} update failed · ${step.slice(8, 80)} · try again` : `Hexa ${update} available · update`}
+            </Text>
+          </Button>
+        ),
+      ], { hover: false }),
+    )
+  }
+  // What she says while Anime extras are off: one line in her tone, a press where it does something.
+  if (saying) {
+    const tone = saying.tone === 'red' ? 'error' : saying.tone === 'amber' ? 'warning' : saying.tone === 'green' ? 'success' : 'subtle'
+    const words = <Text size="footnote" color={tone as any} wrap="truncate-end">{`${saying.text}${saying.sub ? ` · ${saying.sub}` : ''}`}</Text>
+    nowRows.push(
+      Row('now-say', [
+        offerSaid(saying) || saying.copy ? <Button key="now-say-b" plain hover={LOOK.noChip} onPress={sayPress(saying)}>{words}</Button> : <Box key="now-say-t" flexShrink={1} minWidth={0}>{words}</Box>,
+      ], { hover: false }),
+    )
+  }
+  if (pl.length && Svg && !freshAsk) {
+    const pct = Math.round((doneN / pl.length) * 1000)
+    const bar = `<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="8" viewBox="0 0 1000 8" preserveAspectRatio="none"><rect x="0" y="2" width="1000" height="4" rx="2" fill="#303030"/><rect x="0" y="2" width="${pct}" height="4" rx="2" fill="${cur ? '#d97757' : doneN === pl.length ? '#62c073' : '#8a8a8a'}"/></svg>`
+    nowRows.push(
+      Row('now-bar', [
+        <Box key="now-bar-b" {...BOX.fill}>
+          <Svg key="now-bar" source={bar} alt={`${doneN} of ${pl.length} steps`} height={8} />
+        </Box>,
+      ], { hover: false }),
+    )
+  }
+  nowRows.push(
+    Row('now-s', [
+      Col('now-sg', 2, cur ? S('now-spin', V7_SPIN, 14, 14, 'running') : S('now-pause', freshAsk ? V7_SPIN : pl.length && doneN === pl.length ? CHECK : PAUSE, 14, 14, stepText)),
+      Flex('now-sf', T('now-st', stepText, { color: 'inactive' })),
+      pl.length && !freshAsk ? T('now-sn', `step ${cur ? pl.indexOf(cur) + 1 : doneN} of ${pl.length}`, { size: 'footnote', color: 'subtle', tabular: true }) : null,
+    ], { hover: false }),
+  )
+  if (ask)
+    nowRows.push(
+      // Same inset and fill as the tiles above, so the card has one left edge.
+      <Box key="now-a" {...BOX.section} paddingTop={LOOK.air}>
+        <Box key="now-a-in" {...BOX.inset} flexDirection="row">
+          {Col('now-ab', 2, S('now-bub', V7_SPEECH, 14, 14, 'ask'))}
+          <Box key="now-ab2" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="column">
+            <Text size="footnote" color="subtle" tabular>
+              {fc.at ? `You asked · ${ago(fc.at)}` : 'You asked'}
+            </Text>
+            <Text size="footnote" color="inactive" wrap="truncate-end">
+              {ask}
+            </Text>
+          </Box>
+        </Box>
+      </Box>,
+    )
+  // The AWS profile in use, while it is: it goes after the same quiet half hour a prod role lapses after.
+  if (!prod && latest && Date.now() - aws[0]!.at < PROD_IDLE_MS)
+    nowRows.push(Row('now-aws', [Col('now-aws-m', 2, Mark('now-aws', 'AWS')), Flex('now-aws-f', T('now-aws-t', [`${latest.account}${latest.id ? ` ${latest.id}` : ''}`, latest.role, `since ${ago(aws[0]!.at)}`].filter(Boolean).join(' · '), { size: 'footnote', mono: true, color: 'inactive' }))], { hover: false }))
+  if (!prod && kube)
+    nowRows.push(Row('now-kube', [Col('now-kube-m', 2, Mark('now-kube', 'Kube')), Flex('now-kube-f', T('now-kube-t', `${kube.detail} / ${kube.extra ?? 'default'}`, { size: 'footnote', mono: true, color: 'inactive' }))], { hover: false }))
+  defaults['card-now'] = true
+  // Which made-up scenario the pane shows (/hexa demo): below the tiles, clear of the avatar that rises above them.
+  if (cx.demo && !demoQuiet)
+    nowRows.push(
+      Row('now-demo', [T('now-demo-t', `Demo ${cx.demo.index + 1}/${cx.demo.count}${cx.demo.held ? ' held' : ''} · ${cx.demo.name} · /hexa demo stops it`, { size: 'footnote', color: 'warning' })], { hover: false }),
+    )
+  blocks.push([
+    <Box key="c-now-w" position="relative" flexDirection="column">
+      {Card('c-now', isOpen('card-now', true) ? nowRows : nowRows.slice(0, 1))}
+      {/* drawn after the card, so it sits over the rows under the tiles */}
+      {isOpen('card-now', true) && avatarOn ? prodDialog : null}
+    </Box>,
+  ])
+}

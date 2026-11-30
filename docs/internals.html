@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hexa Internals</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body { margin: 0; }
+/* Layout: one reading column with wide figures and a sticky contents rail; two languages in one file, switched on the root. */
+:root {
+  --bg: #f4f6f7; --panel: #ffffff; --fg: #1b2328; --muted: #5a6872; --line: #d5dde2;
+  --accent: #157f87; --accent-soft: #dff1f2; --amber: #a86a12; --red: #c0392b; --green: #2f8a4b;
+  --code-bg: #eaeef1;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12181c; --panel: #182127; --fg: #dbe4e8; --muted: #93a3ad; --line: #2b3840;
+  --accent: #4fc1c9; --accent-soft: #163538; --amber: #e5a54b; --red: #ef6a5f; --green: #62c073;
+  --code-bg: #1f2a31; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12181c; --panel: #182127; --fg: #dbe4e8; --muted: #93a3ad; --line: #2b3840;
+  --accent: #4fc1c9; --accent-soft: #163538; --amber: #e5a54b; --red: #ef6a5f; --green: #62c073;
+  --code-bg: #1f2a31; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.65 var(--body); }
+/* Languages: English unless the root says uk. */
+.uk { display: none !important; }
+:root[data-lang="uk"] .uk { display: grid !important; }
+:root[data-lang="uk"] .en { display: none !important; }
+.langbar { display: flex; gap: 4px; justify-content: flex-end; margin-bottom: 18px; }
+.langbar button { font: 600 12px var(--display); letter-spacing: .08em; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; }
+.langbar button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.langbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.cols { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 48px; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 13px; }
+nav.toc p { font: 600 11px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+nav.toc ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; counter-reset: s; }
+nav.toc a { color: var(--muted); text-decoration: none; display: flex; gap: 8px; }
+nav.toc a::before { counter-increment: s; content: counter(s, decimal-leading-zero); font-family: var(--mono); font-size: 11px; color: var(--accent); padding-top: 2px; }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--fg); }
+main { min-width: 0; }
+header.top { margin-bottom: 36px; }
+.eyebrow { font: 600 12px var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px; }
+h1 { font: 700 clamp(30px, 5vw, 44px)/1.1 var(--display); margin: 0 0 14px; text-wrap: balance; letter-spacing: -.01em; }
+h2 { font: 600 25px/1.2 var(--display); margin: 0 0 12px; text-wrap: balance; }
+h3 { font: 600 17px/1.3 var(--display); margin: 22px 0 8px; }
+.lede { font-size: 17px; color: var(--muted); max-width: 66ch; margin: 0; }
+section { padding-top: 44px; margin-top: 44px; border-top: 1px solid var(--line); scroll-margin-top: 16px; }
+section > p, section > ul, .prose { max-width: 70ch; }
+code, .mono { font-family: var(--mono); font-size: .88em; }
+code { background: var(--code-bg); padding: .08em .35em; border-radius: 4px; }
+pre.cmd { background: var(--code-bg); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font: 13px/1.6 var(--mono); margin: 12px 0; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a.term { color: inherit; text-decoration: underline dotted var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+a.term:hover { color: var(--accent); }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 26px; }
+.facts div { background: var(--panel); padding: 14px 16px; }
+.facts b { display: block; font: 600 20px var(--display); font-variant-numeric: tabular-nums; }
+.facts span { font-size: 12px; color: var(--muted); }
+figure { margin: 22px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; overflow-x: auto; }
+figure svg { display: block; width: 100%; height: auto; min-width: 640px; color: var(--fg); }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 12px; max-width: 80ch; }
+.tablewrap { overflow-x: auto; margin: 16px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 12px var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+td:first-child { white-space: nowrap; }
+.pill { display: inline-block; font: 600 11px var(--mono); padding: 1px 8px; border-radius: 99px; border: 1px solid currentColor; }
+.ok { color: var(--green); } .warn { color: var(--amber); } .bad { color: var(--red); } .acc { color: var(--accent); }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.note { background: var(--accent-soft); border-radius: 8px; padding: 12px 16px; max-width: 70ch; font-size: 14px; }
+dl.gloss { display: grid; grid-template-columns: minmax(130px, 200px) minmax(0, 1fr); gap: 0; margin: 16px 0; border-top: 1px solid var(--line); }
+dl.gloss dt, dl.gloss dd { padding: 10px 12px; border-bottom: 1px solid var(--line); margin: 0; }
+dl.gloss dt { font: 600 14px var(--display); scroll-margin-top: 16px; }
+dl.gloss dt:target, dl.gloss dt:target + dd { background: var(--accent-soft); }
+dl.gloss dd { font-size: 14px; }
+.svgt { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+@media (max-width: 900px) {
+  .cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  nav.toc { position: static; margin-bottom: 28px; }
+  nav.toc ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .two { grid-template-columns: minmax(0, 1fr); }
+  dl.gloss { grid-template-columns: minmax(0, 1fr); }
+  dl.gloss dt { border-bottom: 0; padding-bottom: 0; }
+}
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+<div class="langbar" role="group" aria-label="Language">
+  <button type="button" id="lang-en" data-lang="en" aria-pressed="true">EN</button>
+  <button type="button" id="lang-uk" data-lang="uk" aria-pressed="false">УКР</button>
+</div>
+
+<!-- ======================================================================= ENGLISH -->
+<div class="cols en" lang="en">
+<nav class="toc" aria-label="Contents">
+  <p>Contents</p>
+  <ol>
+    <li><a href="#host">Where Hexa lives</a></li>
+    <li><a href="#pipeline">The pipeline</a></li>
+    <li><a href="#scope">What belongs</a></li>
+    <li><a href="#readback">The transcript</a></li>
+    <li><a href="#fresh">Staying fresh</a></li>
+    <li><a href="#reader">The Reader</a></li>
+    <li><a href="#ext">Extensions</a></li>
+    <li><a href="#draw">Drawing the pane</a></li>
+    <li><a href="#warn">Warnings</a></li>
+    <li><a href="#map">Code map</a></li>
+    <li><a href="#ship">Checks and releases</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+  </ol>
+</nav>
+<main>
+<header class="top">
+  <p class="eyebrow">Hexa 0.17.0 · architecture</p>
+  <h1>How Hexa works, from the engine's events to the pane</h1>
+  <p class="lede">Hexa is a Claude Code <a class="term" href="#g-mod">mod</a>: a pane beside the chat that shows everything the current session touches, and nothing else. It reads, it never writes. This page follows the data the whole way. Words with a dotted underline are explained in the <a href="#glossary">glossary</a> at the end.</p>
+  <div class="facts">
+    <div><b>1 session</b><span>the scope of everything shown</span></div>
+    <div><b>Read-only</b><span>by code: every outside read goes through a Reader</span></div>
+    <div><b>5 s</b><span>the tick; each read keeps its own clock</span></div>
+    <div><b>164 + 4</b><span>plugin tests + app/ tests, all green</span></div>
+  </div>
+</header>
+
+<section id="host">
+  <h2>Where Hexa lives</h2>
+  <p>Hexa has no process of its own. Claude Code's <a class="term" href="#g-engine">engine</a> loads one module, <code>src/register.tsx</code>, and from then on calls its <a class="term" href="#g-hook">hooks</a> whenever an <a class="term" href="#g-event">event</a> happens. Everything Hexa does outside goes back through <a class="term" href="#g-dollar"><code>$</code></a>, the interface each hook receives.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 880 300" role="img" aria-label="Events flow from the engine into Hexa; everything Hexa does outside goes back through the engine's $ interface.">
+      <defs><marker id="e1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="13" fill="currentColor">
+        <rect x="20" y="120" width="120" height="56" rx="8" fill="none" stroke="currentColor"/><text x="80" y="153" text-anchor="middle">Person</text>
+        <rect x="190" y="120" width="150" height="56" rx="8" fill="none" stroke="currentColor"/><text x="265" y="144" text-anchor="middle">Claude app</text><text x="265" y="162" text-anchor="middle" font-size="11" opacity=".7">desktop or CLI</text>
+        <rect x="390" y="100" width="170" height="96" rx="8" fill="none" stroke="currentColor"/><text x="475" y="138" text-anchor="middle" font-weight="600">Claude Code engine</text><text x="475" y="158" text-anchor="middle" font-size="11" opacity=".7">loads mods, owns $</text>
+        <rect x="640" y="100" width="210" height="96" rx="8" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="745" y="138" text-anchor="middle" font-weight="600">Hexa</text><text x="745" y="158" text-anchor="middle" font-size="11" opacity=".7">src/register.tsx</text>
+        <line x1="140" y1="148" x2="186" y2="148" stroke="currentColor" marker-end="url(#e1)"/><text x="163" y="138" text-anchor="middle" font-size="11">prompts</text>
+        <line x1="340" y1="148" x2="386" y2="148" stroke="currentColor" marker-end="url(#e1)"/>
+        <line x1="560" y1="128" x2="636" y2="128" stroke="currentColor" marker-end="url(#e1)"/><text x="598" y="118" text-anchor="middle" font-size="11">events</text>
+        <line x1="636" y1="170" x2="564" y2="170" stroke="currentColor" marker-end="url(#e1)"/><text x="600" y="190" text-anchor="middle" font-size="11">calls on $</text>
+        <text x="745" y="40" text-anchor="middle" font-size="11" opacity=".8">tool.call · prompt.submit · session.measure</text>
+        <text x="745" y="58" text-anchor="middle" font-size="11" opacity=".8">turn.start/complete · ui.render · command.run</text>
+        <line x1="745" y1="66" x2="745" y2="96" stroke="currentColor" stroke-dasharray="3 3"/>
+        <g font-size="12">
+          <rect x="300" y="232" width="110" height="40" rx="6" fill="none" stroke="currentColor" opacity=".8"/><text x="355" y="256" text-anchor="middle">glab · gh</text>
+          <rect x="425" y="232" width="110" height="40" rx="6" fill="none" stroke="currentColor" opacity=".8"/><text x="480" y="256" text-anchor="middle">HTTP · MCP</text>
+          <rect x="550" y="232" width="110" height="40" rx="6" fill="none" stroke="currentColor" opacity=".8"/><text x="605" y="256" text-anchor="middle">files</text>
+          <rect x="675" y="232" width="110" height="40" rx="6" fill="none" stroke="currentColor" opacity=".8"/><text x="730" y="256" text-anchor="middle">state · pane</text>
+        </g>
+        <path d="M475 196 V214 H730 V228 M355 214 V228 M480 214 V228 M605 214 V228" fill="none" stroke="currentColor" opacity=".6"/>
+        <text x="190" y="257" font-size="11" opacity=".7">$ reaches out to</text>
+      </g>
+    </svg>
+    <figcaption>The engine is the only door, in both directions. Its rules shape the code: <code>$</code> is valid only inside a hook and may be passed only into a named function; an <a class="term" href="#g-atom">atom</a> is read and written only in the file that declares it; a mod runs only its own files, with no dynamic <code>import()</code> or <code>eval</code>.</figcaption>
+  </figure>
+</section>
+
+<section id="pipeline">
+  <h2>The pipeline</h2>
+  <p>Every surface draws from the same pipeline. Inputs arrive as events or from the <a class="term" href="#g-transcript">transcript</a>; <a class="term" href="#g-intake">intake</a> rules decide what belongs; <a class="term" href="#g-atom">atoms</a> keep it; a <a class="term" href="#g-scheduler">scheduler</a> reads the outside world through the <a class="term" href="#g-reader">Reader</a>; and each render reads one <a class="term" href="#g-world">World</a>.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 900 330" role="img" aria-label="Inputs flow through intake rules into atoms, then through the scheduler and the Reader into snapshots, and into one World per render that feeds the pane, band, menu and avatar.">
+      <defs><marker id="e2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="12" fill="currentColor">
+        <text x="20" y="22" font-size="11" opacity=".7" letter-spacing="1">INPUTS</text>
+        <rect x="20" y="34" width="170" height="52" rx="7" fill="none" stroke="currentColor"/><text x="105" y="56" text-anchor="middle">engine events</text><text x="105" y="73" text-anchor="middle" font-size="10.5" opacity=".7">tool.call · session.measure</text>
+        <rect x="20" y="100" width="170" height="52" rx="7" fill="none" stroke="currentColor"/><text x="105" y="122" text-anchor="middle">transcript</text><text x="105" y="139" text-anchor="middle" font-size="10.5" opacity=".7">read back once, resumable</text>
+        <rect x="20" y="166" width="170" height="52" rx="7" fill="none" stroke="currentColor"/><text x="105" y="188" text-anchor="middle">~/.hexa</text><text x="105" y="205" text-anchor="middle" font-size="10.5" opacity=".7">layout · extensions</text>
+        <rect x="235" y="67" width="150" height="70" rx="7" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="310" y="96" text-anchor="middle" font-weight="600">intake rules</text><text x="310" y="114" text-anchor="middle" font-size="10.5" opacity=".7">shared/names.ts</text>
+        <rect x="430" y="67" width="130" height="70" rx="7" fill="none" stroke="currentColor"/><text x="495" y="96" text-anchor="middle" font-weight="600">atoms</text><text x="495" y="114" text-anchor="middle" font-size="10.5" opacity=".7">requests · tickets · links</text>
+        <rect x="605" y="67" width="130" height="70" rx="7" fill="none" stroke="currentColor"/><text x="670" y="96" text-anchor="middle" font-weight="600">scheduler</text><text x="670" y="114" text-anchor="middle" font-size="10.5" opacity=".7">what is due, per host</text>
+        <rect x="770" y="67" width="110" height="70" rx="7" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="825" y="96" text-anchor="middle" font-weight="600">Reader</text><text x="825" y="114" text-anchor="middle" font-size="10.5" opacity=".7">read-only</text>
+        <line x1="190" y1="60" x2="231" y2="92" stroke="currentColor" marker-end="url(#e2)"/>
+        <line x1="190" y1="126" x2="231" y2="110" stroke="currentColor" marker-end="url(#e2)"/>
+        <line x1="385" y1="102" x2="426" y2="102" stroke="currentColor" marker-end="url(#e2)"/><text x="406" y="94" text-anchor="middle" font-size="10">keeps</text>
+        <line x1="560" y1="102" x2="601" y2="102" stroke="currentColor" marker-end="url(#e2)"/><text x="581" y="94" text-anchor="middle" font-size="10">holds</text>
+        <line x1="735" y1="102" x2="766" y2="102" stroke="currentColor" marker-end="url(#e2)"/>
+        <rect x="770" y="182" width="110" height="56" rx="7" fill="none" stroke="currentColor"/><text x="825" y="206" text-anchor="middle">snapshots</text><text x="825" y="223" text-anchor="middle" font-size="10.5" opacity=".7">+ cache</text>
+        <line x1="825" y1="137" x2="825" y2="178" stroke="currentColor" marker-end="url(#e2)"/><text x="834" y="162" font-size="10">GET answers</text>
+        <rect x="430" y="182" width="305" height="56" rx="7" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="582" y="206" text-anchor="middle" font-weight="600">World</text><text x="582" y="223" text-anchor="middle" font-size="10.5" opacity=".7">every atom read once per render, or the demo's</text>
+        <line x1="766" y1="210" x2="739" y2="210" stroke="currentColor" marker-end="url(#e2)"/>
+        <line x1="495" y1="137" x2="495" y2="178" stroke="currentColor" marker-end="url(#e2)"/>
+        <line x1="190" y1="192" x2="426" y2="200" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#e2)"/><text x="300" y="186" text-anchor="middle" font-size="10">layout</text>
+        <rect x="430" y="276" width="70" height="36" rx="6" fill="none" stroke="currentColor"/><text x="465" y="298" text-anchor="middle">pane</text>
+        <rect x="508" y="276" width="70" height="36" rx="6" fill="none" stroke="currentColor"/><text x="543" y="298" text-anchor="middle">band</text>
+        <rect x="586" y="276" width="70" height="36" rx="6" fill="none" stroke="currentColor"/><text x="621" y="298" text-anchor="middle">menu</text>
+        <rect x="664" y="276" width="70" height="36" rx="6" fill="none" stroke="currentColor"/><text x="699" y="298" text-anchor="middle">avatar</text>
+        <path d="M582 238 V258 M465 258 H699 M465 258 V272 M543 258 V272 M621 258 V272 M699 258 V272" fill="none" stroke="currentColor"/>
+      </g>
+    </svg>
+    <figcaption>Atoms are <a class="term" href="#g-projection">projections</a> of the session's own record; <a class="term" href="#g-snapshot">snapshots</a> are what a service said when last asked. Cards never read either directly: they read the World, which is also how the <a class="term" href="#g-demo">demo</a> swaps in a made-up session without any card knowing.</figcaption>
+  </figure>
+</section>
+
+<section id="scope">
+  <h2>What belongs to the session</h2>
+  <p>Hexa's promise is its scope: only what this session worked on. Each source has its own rule, and the rules live in one pure module, <code>shared/names.ts</code>, which the live hooks, the <a class="term" href="#g-readback">read-back</a> and <code>app/</code> all call.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Source</th><th>What it adds</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td>The person's prompt</td><td>every URL and ticket key in it</td><td>taken whole: a transcript row stamped <code>origin.kind: human</code></td></tr>
+      <tr><td>The engine's records</td><td>the request a command opened</td><td><code>gitOperation.pr</code>, the app's <a class="term" href="#g-prlink"><code>pr-link</code></a> rows</td></tr>
+      <tr><td>The agent's own pin</td><td>an MR, ticket or page</td><td><a class="term" href="#g-track"><code>track</code></a>; <code>untrack</code> holds against later engine records</td></tr>
+      <tr><td>Calls that act on a service</td><td>the request or ticket acted on</td><td><code>glab</code>/<code>gh</code> steps, forge and Jira <a class="term" href="#g-mcp">MCP</a> calls</td></tr>
+      <tr><td>Service answers</td><td>threads and pages</td><td>a Slack thread, not a whole channel; Confluence, Datadog</td></tr>
+      <tr><td class="bad">Never</td><td colspan="2">tool output, pages read with WebFetch, files, another session's transcript, a <a class="term" href="#g-subagent">subagent's</a> brief, text inside a <a class="term" href="#g-heredoc">heredoc</a> or quotes</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">An <code>untrack</code> is sticky. The app writes a <code>pr-link</code> row for the session's request after nearly every turn; once something is unpinned, those rows no longer bring it back. Only the person, a call that acts on it, or a new <code>track</code> does.</p>
+</section>
+
+<section id="readback">
+  <h2>Reading the transcript, once</h2>
+  <p>A long session's transcript runs to hundreds of MB, and its format is internal to Claude Code. So Hexa reads it back once, at start, in 4 MiB pieces, and lives on engine events afterwards. Where that pass stopped and what it summed sit in an atom, the <a class="term" href="#g-checkpoint">checkpoint</a>, which outlives a <a class="term" href="#g-reload">reload</a>.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 880 200" role="img" aria-label="A transcript as a byte bar: the first load reads from byte 0 to the checkpoint; a reload resumes at the checkpoint and reads only what was appended.">
+      <defs><marker id="e3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="12" fill="currentColor">
+        <text x="40" y="34" font-size="11" opacity=".7">transcript.jsonl, byte 0 →</text>
+        <rect x="40" y="46" width="800" height="34" rx="4" fill="none" stroke="currentColor"/>
+        <rect x="40" y="46" width="610" height="34" rx="4" fill="#4fc1c9" opacity=".25"/>
+        <line x1="650" y1="38" x2="650" y2="90" stroke="#4fc1c9" stroke-width="3"/>
+        <text x="650" y="108" text-anchor="middle" font-weight="600">checkpoint</text>
+        <text x="650" y="124" text-anchor="middle" font-size="10.5" opacity=".7">offset · size · first bytes · load key</text>
+        <text x="345" y="68" text-anchor="middle">first load: one pass for intake, notes, tokens, renders</text>
+        <text x="745" y="68" text-anchor="middle">appended since</text>
+        <path d="M650 150 H836" stroke="currentColor" marker-end="url(#e3)"/><text x="650" y="168" font-size="11">a reload resumes here</text>
+        <path d="M40 150 H636" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#e3)"/>
+        <text x="40" y="168" font-size="11">read from 0 again when: a new Hexa version · a rule change · the file shrank or changed · Hexa loaded from a folder</text>
+      </g>
+    </svg>
+    <figcaption>Reading from 0 after a rule change keeps one promise: a rule that changed applies to the whole session, not only to what comes next. A 30 MB transcript takes about 0.4 s.</figcaption>
+  </figure>
+</section>
+
+<section id="fresh">
+  <h2>Staying fresh without burning calls</h2>
+  <p>One clock, the <a class="term" href="#g-tick">tick</a>, fires every 5 s, but nothing is read on every tick. What the engine pushes is never polled: cost, limits and context arrive with <code>session.measure</code> after each response, and a background job's end with its notification. Everything outside is read by how it stands.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 880 210" role="img" aria-label="A merge request's states and how often each is read: running every 30 seconds, open and idle every 60 seconds, merged with its deploy running every 30 seconds, done not read again.">
+      <defs><marker id="e4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="12" fill="currentColor">
+        <rect x="20" y="70" width="170" height="64" rx="8" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="105" y="98" text-anchor="middle" font-weight="600">pipeline runs</text><text x="105" y="117" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5">every 30 s</text>
+        <rect x="240" y="70" width="170" height="64" rx="8" fill="none" stroke="currentColor"/><text x="325" y="98" text-anchor="middle" font-weight="600">open, idle</text><text x="325" y="117" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5">every 60 s</text>
+        <rect x="460" y="70" width="190" height="64" rx="8" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="555" y="98" text-anchor="middle" font-weight="600">merged, deploy runs</text><text x="555" y="117" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5">every 30 s</text>
+        <rect x="700" y="70" width="160" height="64" rx="8" fill="none" stroke="currentColor" stroke-dasharray="4 3"/><text x="780" y="98" text-anchor="middle" font-weight="600">done</text><text x="780" y="117" text-anchor="middle" font-size="11.5">not read again</text>
+        <path d="M190 92 H236" stroke="currentColor" marker-end="url(#e4)"/><text x="213" y="84" text-anchor="middle" font-size="10.5">ends</text>
+        <path d="M240 114 H194" stroke="currentColor" marker-end="url(#e4)"/><text x="217" y="128" text-anchor="middle" font-size="10.5">new run</text>
+        <path d="M410 102 H456" stroke="currentColor" marker-end="url(#e4)"/><text x="433" y="94" text-anchor="middle" font-size="10.5">merged</text>
+        <path d="M650 102 H696" stroke="currentColor" marker-end="url(#e4)"/><text x="673" y="94" text-anchor="middle" font-size="10.5">passed</text>
+        <path d="M105 70 V40 H555 V66" fill="none" stroke="currentColor" opacity=".6" marker-end="url(#e4)"/><text x="330" y="34" text-anchor="middle" font-size="10.5" opacity=".8">merged while running</text>
+        <path d="M600 134 C 640 175, 520 175, 540 138" fill="none" stroke="#ef6a5f" marker-end="url(#e4)"/><text x="555" y="186" text-anchor="middle" font-size="10.5">failed: kept up to 8 h</text>
+      </g>
+    </svg>
+    <figcaption>The clock of a merge request follows its state. A merged one with no deploy found yet is looked for every 30 s for half an hour.</figcaption>
+  </figure>
+  <div class="two">
+    <div class="prose">
+      <h3>What keeps the call count down</h3>
+      <ul>
+        <li><b>GitLab's short path.</b> The MR alone first; jobs, discussions, approvals and statuses only when it or its <a class="term" href="#g-pipeline">pipeline</a> moved, something runs, or 5 minutes passed. One call instead of five.</li>
+        <li><b>One call at a time per host</b>, and a refusal with <a class="term" href="#g-retry"><code>Retry-After</code></a> pauses that host.</li>
+        <li><b><a class="term" href="#g-backoff">Backoff</a>.</b> A failed read waits 15 s, doubling up to 10 minutes. ↻ ignores the wait.</li>
+        <li><b>Nobody looking.</b> With the pane closed and the <a class="term" href="#g-band">band</a> off, outside reads wait five times longer. <a class="term" href="#g-status">Status</a> does not: its kube context feeds the prod warning.</li>
+        <li><b>No empty writes.</b> An update that changes nothing writes nothing, so the pane redraws only when something moved.</li>
+      </ul>
+    </div>
+    <div class="prose">
+      <h3>What a card says about freshness</h3>
+      <p>A fresh read says nothing. A read older than twice its clock says <span class="mono warn">read 4m ago</span>. One that failed shows <span class="pill" style="color:var(--muted)">unavailable</span> in grey and never its last status, so an unknown state never looks like a passed one.</p>
+    </div>
+  </div>
+</section>
+
+<section id="reader">
+  <h2>The Reader: read-only by code</h2>
+  <p>Nothing that reads a service is handed <code>$</code>. It gets <code>r</code>, a <a class="term" href="#g-reader">Reader</a> made where the work starts, and the Reader decides what may run. The same contract runs over Node in <code>app/</code>, which keeps it honest.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 880 290" role="img" aria-label="Forge readers, Status rows, Jira and Slack reads and extensions call the Reader; it either passes a request to the engine or refuses it before it runs.">
+      <defs><marker id="e5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="12" fill="currentColor">
+        <rect x="20" y="30" width="170" height="40" rx="6" fill="none" stroke="currentColor"/><text x="105" y="55" text-anchor="middle">GitLab · GitHub</text>
+        <rect x="20" y="82" width="170" height="40" rx="6" fill="none" stroke="currentColor"/><text x="105" y="107" text-anchor="middle">Status rows</text>
+        <rect x="20" y="134" width="170" height="40" rx="6" fill="none" stroke="currentColor"/><text x="105" y="159" text-anchor="middle">Jira · Slack</text>
+        <rect x="20" y="186" width="170" height="40" rx="6" fill="none" stroke="currentColor"/><text x="105" y="211" text-anchor="middle">your extensions</text>
+        <rect x="270" y="30" width="300" height="196" rx="8" fill="none" stroke="#4fc1c9" stroke-width="2"/>
+        <text x="420" y="54" text-anchor="middle" font-weight="600">Reader checks</text>
+        <text x="290" y="82" font-family="JetBrains Mono, monospace" font-size="11.5">r.run · r.get</text><text x="290" y="98" font-size="11" opacity=".8">glab/gh api, one GET, allowed flags only</text>
+        <text x="290" y="126" font-family="JetBrains Mono, monospace" font-size="11.5">r.http</text><text x="290" y="142" font-size="11" opacity=".8">GET, https, declared hosts; Hexa adds the secret</text>
+        <text x="290" y="170" font-family="JetBrains Mono, monospace" font-size="11.5">r.mcp</text><text x="290" y="186" font-size="11" opacity=".8">Hexa's own read list; a write verb is refused</text>
+        <text x="290" y="212" font-size="11" opacity=".8">time limits: http 20 s · mcp 30 s · item 60 s</text>
+        <line x1="190" y1="50" x2="266" y2="90" stroke="currentColor" marker-end="url(#e5)"/>
+        <line x1="190" y1="102" x2="266" y2="100" stroke="currentColor" marker-end="url(#e5)"/>
+        <line x1="190" y1="154" x2="266" y2="176" stroke="currentColor" marker-end="url(#e5)"/>
+        <line x1="190" y1="206" x2="266" y2="136" stroke="currentColor" marker-end="url(#e5)"/>
+        <rect x="650" y="60" width="210" height="56" rx="8" fill="none" stroke="currentColor"/><text x="755" y="84" text-anchor="middle" font-weight="600">engine $</text><text x="755" y="101" text-anchor="middle" font-size="10.5" opacity=".7">process.run · http.fetch · mcp.call</text>
+        <line x1="570" y1="88" x2="646" y2="88" stroke="currentColor" marker-end="url(#e5)"/><text x="608" y="80" text-anchor="middle" font-size="10.5">passes</text>
+        <rect x="650" y="150" width="210" height="56" rx="8" fill="none" stroke="#ef6a5f" stroke-width="1.5"/><text x="755" y="174" text-anchor="middle" font-weight="600" fill="#ef6a5f">Refused</text><text x="755" y="191" text-anchor="middle" font-size="10.5" opacity=".7">before anything runs</text>
+        <line x1="570" y1="178" x2="646" y2="178" stroke="#ef6a5f" marker-end="url(#e5)"/><text x="608" y="170" text-anchor="middle" font-size="10.5">anything else</text>
+        <text x="20" y="268" font-size="11" opacity=".75">No curl and no other program for extensions. A Reader carries the $ of the hook that made it, so it is made where the work starts and never kept.</text>
+      </g>
+    </svg>
+    <figcaption>The secret never reaches an extension's code: the extension names a file in its own folder, and Hexa reads that file and sends it only over https, only to the hosts the extension declared.</figcaption>
+  </figure>
+</section>
+
+<section id="ext">
+  <h2>Extensions</h2>
+  <p>Everything Hexa knows about one service sits in one <a class="term" href="#g-extension">extension</a>: its link kinds, its MCP servers and Status row, what its calls say the session works on, its risky commands, its logos and its data. Hexa ships its own under <code>ext/core/&lt;category&gt;/</code>; yours live in <code>~/.hexa/extensions/&lt;name&gt;/</code> and survive updates. All of them are TypeScript against one contract, the <a class="term" href="#g-sdk">sdk</a>, version 2.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 880 250" role="img" aria-label="Your extension folder is checked, copied into Hexa with an import index, and validated; on success it joins the registry after a reload, on failure the previous index is put back.">
+      <defs><marker id="e6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="12" fill="currentColor">
+        <rect x="20" y="60" width="170" height="64" rx="8" fill="none" stroke="currentColor"/><text x="105" y="86" text-anchor="middle" font-weight="600">~/.hexa/extensions</text><text x="105" y="105" text-anchor="middle" font-size="10.5" opacity=".7">index.ts · config.json · token</text>
+        <rect x="230" y="60" width="170" height="64" rx="8" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="315" y="86" text-anchor="middle" font-weight="600">sync checks</text><text x="315" y="105" text-anchor="middle" font-size="10.5" opacity=".7">sdk 2 · imports only ../../sdk</text>
+        <rect x="440" y="60" width="170" height="64" rx="8" fill="none" stroke="currentColor"/><text x="525" y="86" text-anchor="middle" font-weight="600">copy + index</text><text x="525" y="105" text-anchor="middle" font-size="10.5" opacity=".7">into Hexa's ext/custom</text>
+        <rect x="650" y="60" width="210" height="64" rx="8" fill="none" stroke="currentColor"/><text x="755" y="86" text-anchor="middle" font-weight="600">claude plugin validate</text><text x="755" y="105" text-anchor="middle" font-size="10.5" opacity=".7">type check of Hexa's folder</text>
+        <line x1="190" y1="92" x2="226" y2="92" stroke="currentColor" marker-end="url(#e6)"/><text x="208" y="84" text-anchor="middle" font-size="10">every min</text>
+        <line x1="400" y1="92" x2="436" y2="92" stroke="currentColor" marker-end="url(#e6)"/>
+        <line x1="610" y1="92" x2="646" y2="92" stroke="currentColor" marker-end="url(#e6)"/>
+        <rect x="440" y="170" width="200" height="52" rx="8" fill="none" stroke="#62c073" stroke-width="1.5"/><text x="540" y="192" text-anchor="middle" font-weight="600">joins the registry</text><text x="540" y="209" text-anchor="middle" font-size="10.5" opacity=".7">after /reload-plugins</text>
+        <rect x="670" y="170" width="190" height="52" rx="8" fill="none" stroke="#ef6a5f" stroke-width="1.5"/><text x="765" y="192" text-anchor="middle" font-weight="600">previous index back</text><text x="765" y="209" text-anchor="middle" font-size="10.5" opacity=".7">Hexa still loads</text>
+        <path d="M720 124 V148 H540 V166" fill="none" stroke="#62c073" marker-end="url(#e6)"/><text x="630" y="142" text-anchor="middle" font-size="10.5">passes</text>
+        <path d="M790 124 V166" fill="none" stroke="#ef6a5f" marker-end="url(#e6)"/><text x="800" y="150" font-size="10.5">fails</text>
+        <path d="M315 124 V196 H436" fill="none" stroke="currentColor" opacity=".5" stroke-dasharray="4 3"/><text x="230" y="196" font-size="10.5" opacity=".8">an sdk 1 copy is left out,</text><text x="230" y="211" font-size="10.5" opacity=".8">with a message</text>
+      </g>
+    </svg>
+    <figcaption>The engine runs only files inside Hexa's own folder, imported by name, so your extensions are copied in and the import list is written for them. A failing check never stops Hexa itself from loading.</figcaption>
+  </figure>
+  <div class="two">
+    <div class="prose">
+      <h3>What an extension can say</h3>
+      <div class="tablewrap"><table><tbody>
+        <tr><td><code>link</code></td><td>what a URL on its hosts is</td></tr>
+        <tr><td><code>says</code>, <code>cli</code></td><td>which requests a call names</td></tr>
+        <tr><td><code>risk</code></td><td>what a shell step of its programs risks</td></tr>
+        <tr><td><code>forge.provider</code></td><td>how its requests and commits are read (a <a class="term" href="#g-forge">forge</a>)</td></tr>
+        <tr><td><code>status</code></td><td>its Status row</td></tr>
+        <tr><td><code>hosts</code></td><td>where its <code>r.http</code> may go</td></tr>
+        <tr><td><code>items</code>, <code>cards</code></td><td>data and cards of its own</td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="prose">
+      <h3>Data and cards of its own</h3>
+      <p>An <a class="term" href="#g-items">item</a> kind names its keys from what the session holds (its links, requests, tickets), never the service at large. Hexa reads each key on the kind's clock through the Reader and keeps the answer: at most 50 keys per extension, 8 KB per answer. A card's <code>view</code> turns those reads into rows, and Hexa draws them in the pane's own look. A view that throws blanks only its own card.</p>
+      <p>Examples: <code>/hexa extensions add bitbucket</code> (a forge) and <code>sentry</code> (a card of its own).</p>
+    </div>
+  </div>
+</section>
+
+<section id="draw">
+  <h2>Drawing the pane</h2>
+  <p>The engine asks for the pane with <code>ui.render</code>. One World is read, a context <a class="term" href="#g-cx"><code>cx</code></a> is built from it, and every <a class="term" href="#g-card">card</a> is a function of <code>cx</code> alone: no card touches <code>$</code>, and a press goes through <code>cx.act</code>.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 880 250" role="img" aria-label="ui.render reads one World, builds cx, and draws the Now card, the tab strip and the open tab's cards, extension cards included.">
+      <defs><marker id="e7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="12" fill="currentColor">
+        <rect x="20" y="96" width="120" height="52" rx="8" fill="none" stroke="currentColor"/><text x="80" y="126" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5">ui.render</text>
+        <rect x="180" y="96" width="150" height="52" rx="8" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="255" y="118" text-anchor="middle" font-weight="600">World</text><text x="255" y="135" text-anchor="middle" font-size="10.5" opacity=".7">the session's, or the demo's</text>
+        <rect x="370" y="96" width="110" height="52" rx="8" fill="none" stroke="currentColor"/><text x="425" y="126" text-anchor="middle" font-weight="600">cx</text>
+        <line x1="140" y1="122" x2="176" y2="122" stroke="currentColor" marker-end="url(#e7)"/>
+        <line x1="330" y1="122" x2="366" y2="122" stroke="currentColor" marker-end="url(#e7)"/>
+        <rect x="530" y="20" width="330" height="44" rx="7" fill="none" stroke="currentColor"/><text x="545" y="47">Now card: title, plan, cost, limits, warnings</text>
+        <rect x="530" y="76" width="330" height="44" rx="7" fill="none" stroke="currentColor"/><text x="545" y="103">tab strip: counts and dots from the cards</text>
+        <rect x="530" y="132" width="330" height="96" rx="7" fill="none" stroke="currentColor"/>
+        <text x="545" y="156" font-weight="600">open tab's cards</text>
+        <text x="545" y="176" font-size="11">Work: agents, pipeline, creative, MRs, Jira, Slack</text>
+        <text x="545" y="194" font-size="11">Usage · More: links, Status, Settings</text>
+        <text x="545" y="212" font-size="11" fill="#4fc1c9">+ extension cards (ext.card)</text>
+        <path d="M480 122 H505 V42 H526 M505 98 H526 M505 122 V180 H526" fill="none" stroke="currentColor" marker-end="url(#e7)"/>
+      </g>
+    </svg>
+    <figcaption>Each card is one line in a table (<code>pane/cards.tsx</code>): how it draws, and what it marks on its tab while that tab is closed. Which tab holds which card comes from <code>~/.hexa/config/layout.json</code>, editable by hand or from the chat.</figcaption>
+  </figure>
+</section>
+
+<section id="warn">
+  <h2>Warnings</h2>
+  <p>Hexa warns, it never blocks. Two sources feed the title pill, the avatar's aura and the band.</p>
+  <div class="two">
+    <div class="prose">
+      <h3>Risky actions</h3>
+      <p>A <code>tool.call</code> is read before it runs. <span class="pill bad">DANGER</span> for what destroys (<code>rm -rf</code>, force push, <code>reset --hard</code>, <code>terraform destroy</code>, <code>kubectl delete</code>, <code>DROP</code>); <span class="pill warn">CAUTION</span> for writes where others work (push to main, <code>apply</code>, merges, writes through Slack, Jira, GitLab or GitHub MCPs, a secret in a command). A risky step aimed at prod, or run under a prod write role, turns red. A heredoc is cut out and the rest of the command is still read; one fed to a database client is read as SQL.</p>
+    </div>
+    <div class="prose">
+      <h3>Prod context</h3>
+      <p>The latest <a class="term" href="#g-prod">AWS profile or kube context</a> the session used, when it is prod: <span class="pill bad">PROD · write</span> or <span class="pill warn">PROD · read</span>. It lapses after 30 idle minutes. The pill shows the worst warning while its call runs and 8 s after, with a count of the others.</p>
+    </div>
+  </div>
+</section>
+
+<section id="map">
+  <h2>Code map</h2>
+  <p>Under <code>plugin/src</code>, folders by layer and by feature. A script keeps the <a class="term" href="#g-shared">shared layer</a> free of the engine, so <code>app/</code> can run it under Node.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Folder</th><th>What lives there</th></tr></thead>
+    <tbody>
+      <tr><td><code>register.tsx</code></td><td>every hook, wiring only</td></tr>
+      <tr><td><code>engine/</code></td><td class="acc">the only code that touches <code>$</code>: the Reader, atoms and their accessors, processes, the version</td></tr>
+      <tr><td><code>shared/</code></td><td>pure: what a text names, calls, shell parsing, URLs, reading the transcript, view rules, token prices</td></tr>
+      <tr><td><code>session/</code></td><td>start, the tick, intake, links, the title</td></tr>
+      <tr><td><code>work/</code></td><td>requests and commits, subagents, <a class="term" href="#g-child">child sessions</a>, extensions' items</td></tr>
+      <tr><td><code>warn/</code></td><td>risky actions, prod roles</td></tr>
+      <tr><td><code>account/</code></td><td>usage and limits, Status, settings per account, the <a class="term" href="#g-cache">cache</a> across sessions</td></tr>
+      <tr><td><code>config/</code></td><td>the layout, custom extensions and their examples, updates</td></tr>
+      <tr><td><code>ext/</code></td><td>one extension per service; <code>sdk.ts</code> and <code>reader.ts</code>, the contract</td></tr>
+      <tr><td><code>world/</code></td><td>the World every surface draws from, and the demo's</td></tr>
+      <tr><td><code>pane/</code></td><td>the cards, one file each, and their shared look</td></tr>
+      <tr><td><code>ui/</code></td><td>the avatar, the band above the prompt, the right-click menu row</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="ship">
+  <h2>Checks and releases</h2>
+  <p>Every commit keeps these green. Tests erase types, so the type check in <code>validate</code> is its own gate.</p>
+  <pre class="cmd">claude plugin validate plugin      # the engine's rules and a type check
+claude plugin test plugin          # the suites, run through the engine itself
+python3 scripts/check-cycles.py    # no import cycles
+python3 scripts/check-layers.py    # shared/ reaches no engine
+python3 scripts/check-shipped.py   # every import is held by git
+cd app &amp;&amp; node --import ./loader.mjs --test *.test.ts</pre>
+  <p>Work lands on the <a class="term" href="#g-rc">rc</a> branch and is tried in a development profile. A release goes to <code>main</code>; <code>release/publish.sh</code> then pushes only the public paths to the public GitHub repository, which the <a class="term" href="#g-marketplace">marketplace</a> installs from. Installed copies check every 30 minutes and offer the update.</p>
+</section>
+
+<section id="glossary">
+  <h2>Glossary</h2>
+  <p>Terms this page and the code use that are not obvious from their names.</p>
+  <dl class="gloss">
+    <dt id="g-mod">Mod</dt><dd>A Claude Code plugin with a hooks module: code that runs inside Claude Code itself, not as a separate program. It can draw panes, react to tool calls and keep state. Hexa is one.</dd>
+    <dt id="g-engine">Engine</dt><dd>The part of Claude Code that loads mods, tells them what happens (events) and does everything outside for them (through <code>$</code>). It also sets the rules a mod must follow. Hexa needs version 2.1.330 or later.</dd>
+    <dt id="g-hook">Hook</dt><dd>A function Hexa registers for one kind of event, for example <code>on('tool.call', …)</code>. The engine calls it every time that event happens.</dd>
+    <dt id="g-event">Event</dt><dd>Something the engine tells a mod about: <code>tool.call</code> (Claude runs a tool), <code>prompt.submit</code> (the person sends a message), <code>session.measure</code> (cost and limits changed), <code>ui.render</code> (draw the pane).</dd>
+    <dt id="g-dollar"><code>$</code></dt><dd>The engine's interface a hook receives: <code>$.fs</code> for files, <code>$.process</code> for programs, <code>$.http</code>, <code>$.mcp</code>, <code>$.state</code>, <code>$.ui</code>. It is valid only while that hook runs, so it can't be stored for later.</dd>
+    <dt id="g-atom">Atom</dt><dd>One named piece of session state that the engine keeps for Hexa (the open requests, the tickets, the risks). Unlike an ordinary variable in the code, an atom survives a reload of the mod; writing one makes every surface that reads it draw again. Each has a <i>shape</i>, a version string that changes when its type changes, so a stale value from an older version is dropped. An atom is read and written only in the file that declares it.</dd>
+    <dt id="g-reload">Reload</dt><dd><code>/reload-plugins</code>: the engine loads the mod's code again. Variables in the code start over; atoms and the cache stay.</dd>
+    <dt id="g-transcript">Transcript</dt><dd>The file where Claude Code records the session, one JSON line per message, tool call and record (<code>.jsonl</code>). Its format is internal to Claude Code and can change between versions.</dd>
+    <dt id="g-readback">Read-back</dt><dd>The one pass Hexa makes over the transcript when a session starts or reopens, to recover what the session worked on.</dd>
+    <dt id="g-checkpoint">Checkpoint</dt><dd>Where the read-back stopped (byte offset, file size, its first bytes, a version key) and what it had summed, kept in an atom, so a reload continues from there instead of byte 0.</dd>
+    <dt id="g-intake">Intake</dt><dd>The rules that decide what a prompt, a tool call or a record adds to the session: which requests, tickets and links. Only these rules can add anything.</dd>
+    <dt id="g-prlink"><code>pr-link</code> row</dt><dd>A line the Claude app writes into the transcript to tie the session to a pull or merge request. Hexa trusts it as the engine's own record.</dd>
+    <dt id="g-track">track / untrack</dt><dd>Hexa's own tools for Claude: <code>track</code> pins a request, ticket or page to the pane; <code>untrack</code> removes it and keeps it out.</dd>
+    <dt id="g-projection">Projection</dt><dd>State derived from a record by replaying it: Hexa's atoms are projections of the session's transcript and events.</dd>
+    <dt id="g-snapshot">Snapshot</dt><dd>What a service last said about one request: its state, pipeline, jobs, approvals, threads, and when it was read.</dd>
+    <dt id="g-world">World</dt><dd>Everything one render draws from, read once: the session's atoms and snapshots, or, while the demo runs, a made-up session. Cards never ask which.</dd>
+    <dt id="g-cx"><code>cx</code></dt><dd>The context a card receives: the World, the drawing elements, shared helpers and <code>cx.act</code>, the presses (fold, switch tab, refresh…).</dd>
+    <dt id="g-card">Card</dt><dd>One block of the pane (Merge requests, Jira, Usage…). A card is a function of <code>cx</code>; it also says what its tab shows while closed (a count, a dot).</dd>
+    <dt id="g-band">Band</dt><dd>The optional row above the prompt with plan progress and cost; with Anime extras on, the avatar stands on it.</dd>
+    <dt id="g-status">Status</dt><dd>The card that lists the connectors and command-line logins the session uses (glab, gh, the Atlassian MCP…) and whether each works.</dd>
+    <dt id="g-demo">Demo</dt><dd><code>/hexa demo</code>: a tour of the pane with made-up data, 21 scenarios on their own clock. Nothing of the real session shows in it.</dd>
+    <dt id="g-tick">Tick</dt><dd>Hexa's one clock, every 5 s. It only looks at what is due; each read keeps its own interval.</dd>
+    <dt id="g-scheduler">Scheduler</dt><dd>The part that decides what to read now: by each subject's state, one call at a time per host, slower while nobody looks.</dd>
+    <dt id="g-backoff">Backoff</dt><dd>Waiting longer after each failure (15 s, 30 s, 1 min… up to 10 min), so a broken service is not hammered.</dd>
+    <dt id="g-retry">Retry-After, 429, 503</dt><dd>A service answers 429 (too many requests) or 503 (unavailable), often with <code>Retry-After</code>: how long to wait. Hexa pauses that host for that long.</dd>
+    <dt id="g-reader">Reader</dt><dd>The object an outside read gets instead of <code>$</code>. It lets read-only requests through and refuses everything else before it runs, so "read-only" is enforced by code, not by a promise.</dd>
+    <dt id="g-forge">Forge</dt><dd>A git hosting service with merge or pull requests: GitLab, GitHub, Forgejo/Gitea, or one an extension adds (Bitbucket). Its <i>provider</i> is how Hexa reads its requests.</dd>
+    <dt id="g-pipeline">Pipeline, job</dt><dd>A CI run started by a commit, and its steps. A merged request's pipeline on the target branch is its deploy.</dd>
+    <dt id="g-extension">Extension</dt><dd>Everything Hexa knows about one service, in one place. Core extensions ship with Hexa; custom ones are yours, in <code>~/.hexa/extensions</code>.</dd>
+    <dt id="g-sdk">sdk</dt><dd>The contract extensions are written against (<code>ext/sdk.ts</code>), with a version. An extension says <code>sdk: 2</code>; one written for another version is left out with a message, not loaded half right.</dd>
+    <dt id="g-items">Items</dt><dd>An extension's own data: per kind, which keys to read and how. Kept by Hexa, drawn by the extension's cards.</dd>
+    <dt id="g-mcp">MCP, connector</dt><dd>Model Context Protocol: how Claude talks to outside services (Jira, Slack, GitHub). A connector is one such server the session has. Hexa calls a few read tools directly; that costs no model tokens.</dd>
+    <dt id="g-subagent">Subagent</dt><dd>A helper Claude starts inside the session for a piece of work; its tool calls count as the session's.</dd>
+    <dt id="g-child">Child session</dt><dd>A separate Claude session that this one started. Hexa follows it through its transcript.</dd>
+    <dt id="g-heredoc">Heredoc</dt><dd>A block of text fed to a command inside a shell line (<code>cat &lt;&lt;EOF … EOF</code>). Text inside it is not a command, so Hexa does not take requests from it.</dd>
+    <dt id="g-prod">AWS profile, kube context</dt><dd>Which cloud account or Kubernetes cluster a command acts on. Hexa marks the ones whose names say prod.</dd>
+    <dt id="g-shared">Shared layer</dt><dd>The modules that touch no engine at all (<code>shared/</code> and the pure parts of <code>ext/</code>), so other programs can run them; <code>app/</code> does, under Node.</dd>
+    <dt id="g-cache">Cache</dt><dd><code>$.store</code>: storage shared by the sessions of one account. Request snapshots, tickets and Status are kept for a day, so a new session shows them at once.</dd>
+    <dt id="g-rc">rc</dt><dd>Release candidate: the branch where new work is tested before it becomes a release.</dd>
+    <dt id="g-marketplace">Marketplace</dt><dd>Where Claude Code installs plugins from. Hexa's is its public GitHub repository.</dd>
+  </dl>
+</section>
+</main>
+</div>
+
+<!-- ======================================================================= УКРАЇНСЬКА -->
+<div class="cols uk" lang="uk">
+<nav class="toc" aria-label="Зміст">
+  <p>Зміст</p>
+  <ol>
+    <li><a href="#uk-host">Де живе Hexa</a></li>
+    <li><a href="#uk-pipeline">Шлях даних</a></li>
+    <li><a href="#uk-scope">Що належить сесії</a></li>
+    <li><a href="#uk-readback">Транскрипт</a></li>
+    <li><a href="#uk-fresh">Свіжість даних</a></li>
+    <li><a href="#uk-reader">Reader</a></li>
+    <li><a href="#uk-ext">Розширення</a></li>
+    <li><a href="#uk-draw">Як малюється панель</a></li>
+    <li><a href="#uk-warn">Попередження</a></li>
+    <li><a href="#uk-map">Мапа коду</a></li>
+    <li><a href="#uk-ship">Перевірки й релізи</a></li>
+    <li><a href="#uk-glossary">Словник</a></li>
+  </ol>
+</nav>
+<main>
+<header class="top">
+  <p class="eyebrow">Hexa 0.17.0 · архітектура</p>
+  <h1>Як працює Hexa: від подій рушія до панелі</h1>
+  <p class="lede">Hexa — це <a class="term" href="#uk-g-mod">мод</a> для Claude Code: панель поруч із чатом, що показує все, чого торкається поточна сесія, і нічого більше. Вона лише читає й нічого не змінює. Ця сторінка проводить дані весь шлях. Слова з пунктирним підкресленням пояснено у <a href="#uk-glossary">словнику</a> в кінці.</p>
+  <div class="facts">
+    <div><b>1 сесія</b><span>межі всього, що показано</span></div>
+    <div><b>Лише читання</b><span>кодом: кожне читання назовні йде через Reader</span></div>
+    <div><b>5 с</b><span>такт; кожне читання має свій годинник</span></div>
+    <div><b>164 + 4</b><span>тести плагіна + тести app/, усі зелені</span></div>
+  </div>
+</header>
+
+<section id="uk-host">
+  <h2>Де живе Hexa</h2>
+  <p>Власного процесу в Hexa немає. <a class="term" href="#uk-g-engine">Рушій</a> Claude Code завантажує один модуль, <code>src/register.tsx</code>, і далі викликає його <a class="term" href="#uk-g-hook">хуки</a>, щойно стається <a class="term" href="#uk-g-event">подія</a>. Усе, що Hexa робить назовні, вона робить через <a class="term" href="#uk-g-dollar"><code>$</code></a> — інтерфейс, який отримує кожен хук.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 880 300" role="img" aria-label="Події йдуть від рушія до Hexa; усе, що Hexa робить назовні, повертається через інтерфейс $ рушія.">
+      <defs><marker id="u1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="13" fill="currentColor">
+        <rect x="20" y="120" width="120" height="56" rx="8" fill="none" stroke="currentColor"/><text x="80" y="153" text-anchor="middle">Людина</text>
+        <rect x="190" y="120" width="150" height="56" rx="8" fill="none" stroke="currentColor"/><text x="265" y="144" text-anchor="middle">Застосунок Claude</text><text x="265" y="162" text-anchor="middle" font-size="11" opacity=".7">десктоп або CLI</text>
+        <rect x="390" y="100" width="170" height="96" rx="8" fill="none" stroke="currentColor"/><text x="475" y="138" text-anchor="middle" font-weight="600">Рушій Claude Code</text><text x="475" y="158" text-anchor="middle" font-size="11" opacity=".7">вантажить моди, дає $</text>
+        <rect x="640" y="100" width="210" height="96" rx="8" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="745" y="138" text-anchor="middle" font-weight="600">Hexa</text><text x="745" y="158" text-anchor="middle" font-size="11" opacity=".7">src/register.tsx</text>
+        <line x1="140" y1="148" x2="186" y2="148" stroke="currentColor" marker-end="url(#u1)"/><text x="163" y="138" text-anchor="middle" font-size="11">промпти</text>
+        <line x1="340" y1="148" x2="386" y2="148" stroke="currentColor" marker-end="url(#u1)"/>
+        <line x1="560" y1="128" x2="636" y2="128" stroke="currentColor" marker-end="url(#u1)"/><text x="598" y="118" text-anchor="middle" font-size="11">події</text>
+        <line x1="636" y1="170" x2="564" y2="170" stroke="currentColor" marker-end="url(#u1)"/><text x="600" y="190" text-anchor="middle" font-size="11">виклики $</text>
+        <text x="745" y="40" text-anchor="middle" font-size="11" opacity=".8">tool.call · prompt.submit · session.measure</text>
+        <text x="745" y="58" text-anchor="middle" font-size="11" opacity=".8">turn.start/complete · ui.render · command.run</text>
+        <line x1="745" y1="66" x2="745" y2="96" stroke="currentColor" stroke-dasharray="3 3"/>
+        <g font-size="12">
+          <rect x="300" y="232" width="110" height="40" rx="6" fill="none" stroke="currentColor" opacity=".8"/><text x="355" y="256" text-anchor="middle">glab · gh</text>
+          <rect x="425" y="232" width="110" height="40" rx="6" fill="none" stroke="currentColor" opacity=".8"/><text x="480" y="256" text-anchor="middle">HTTP · MCP</text>
+          <rect x="550" y="232" width="110" height="40" rx="6" fill="none" stroke="currentColor" opacity=".8"/><text x="605" y="256" text-anchor="middle">файли</text>
+          <rect x="675" y="232" width="110" height="40" rx="6" fill="none" stroke="currentColor" opacity=".8"/><text x="730" y="256" text-anchor="middle">стан · панель</text>
+        </g>
+        <path d="M475 196 V214 H730 V228 M355 214 V228 M480 214 V228 M605 214 V228" fill="none" stroke="currentColor" opacity=".6"/>
+        <text x="190" y="257" font-size="11" opacity=".7">$ дістається до</text>
+      </g>
+    </svg>
+    <figcaption>Рушій — єдині двері в обидва боки, і його правила формують код: <code>$</code> діє лише всередині хука і передається лише в іменовану функцію; <a class="term" href="#uk-g-atom">атом</a> читається й пишеться лише у файлі, що його оголошує; мод виконує тільки власні файли, без динамічного <code>import()</code> і <code>eval</code>.</figcaption>
+  </figure>
+</section>
+
+<section id="uk-pipeline">
+  <h2>Шлях даних</h2>
+  <p>Усі поверхні малюються з одного конвеєра. Вхідні дані приходять подіями або з <a class="term" href="#uk-g-transcript">транскрипту</a>; правила <a class="term" href="#uk-g-intake">приймання</a> вирішують, що належить сесії; <a class="term" href="#uk-g-atom">атоми</a> це зберігають; <a class="term" href="#uk-g-scheduler">планувальник</a> читає зовнішній світ через <a class="term" href="#uk-g-reader">Reader</a>; а кожен рендер читає один <a class="term" href="#uk-g-world">World</a>.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 900 330" role="img" aria-label="Вхідні дані проходять правила приймання в атоми, потім через планувальник і Reader у знімки, і в один World на рендер, з якого малюються панель, смуга, меню й аватар.">
+      <defs><marker id="u2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="12" fill="currentColor">
+        <text x="20" y="22" font-size="11" opacity=".7" letter-spacing="1">ВХІД</text>
+        <rect x="20" y="34" width="170" height="52" rx="7" fill="none" stroke="currentColor"/><text x="105" y="56" text-anchor="middle">події рушія</text><text x="105" y="73" text-anchor="middle" font-size="10.5" opacity=".7">tool.call · session.measure</text>
+        <rect x="20" y="100" width="170" height="52" rx="7" fill="none" stroke="currentColor"/><text x="105" y="122" text-anchor="middle">транскрипт</text><text x="105" y="139" text-anchor="middle" font-size="10.5" opacity=".7">один прохід, з продовженням</text>
+        <rect x="20" y="166" width="170" height="52" rx="7" fill="none" stroke="currentColor"/><text x="105" y="188" text-anchor="middle">~/.hexa</text><text x="105" y="205" text-anchor="middle" font-size="10.5" opacity=".7">розкладка · розширення</text>
+        <rect x="235" y="67" width="150" height="70" rx="7" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="310" y="96" text-anchor="middle" font-weight="600">правила приймання</text><text x="310" y="114" text-anchor="middle" font-size="10.5" opacity=".7">shared/names.ts</text>
+        <rect x="430" y="67" width="130" height="70" rx="7" fill="none" stroke="currentColor"/><text x="495" y="96" text-anchor="middle" font-weight="600">атоми</text><text x="495" y="114" text-anchor="middle" font-size="10.5" opacity=".7">MR · тікети · лінки</text>
+        <rect x="605" y="67" width="130" height="70" rx="7" fill="none" stroke="currentColor"/><text x="670" y="96" text-anchor="middle" font-weight="600">планувальник</text><text x="670" y="114" text-anchor="middle" font-size="10.5" opacity=".7">що пора, по хостах</text>
+        <rect x="770" y="67" width="110" height="70" rx="7" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="825" y="96" text-anchor="middle" font-weight="600">Reader</text><text x="825" y="114" text-anchor="middle" font-size="10.5" opacity=".7">лише читання</text>
+        <line x1="190" y1="60" x2="231" y2="92" stroke="currentColor" marker-end="url(#u2)"/>
+        <line x1="190" y1="126" x2="231" y2="110" stroke="currentColor" marker-end="url(#u2)"/>
+        <line x1="385" y1="102" x2="426" y2="102" stroke="currentColor" marker-end="url(#u2)"/><text x="406" y="94" text-anchor="middle" font-size="10">зберігає</text>
+        <line x1="560" y1="102" x2="601" y2="102" stroke="currentColor" marker-end="url(#u2)"/><text x="581" y="94" text-anchor="middle" font-size="10">тримає</text>
+        <line x1="735" y1="102" x2="766" y2="102" stroke="currentColor" marker-end="url(#u2)"/>
+        <rect x="770" y="182" width="110" height="56" rx="7" fill="none" stroke="currentColor"/><text x="825" y="206" text-anchor="middle">знімки</text><text x="825" y="223" text-anchor="middle" font-size="10.5" opacity=".7">+ кеш</text>
+        <line x1="825" y1="137" x2="825" y2="178" stroke="currentColor" marker-end="url(#u2)"/><text x="834" y="162" font-size="10">відповіді GET</text>
+        <rect x="430" y="182" width="305" height="56" rx="7" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="582" y="206" text-anchor="middle" font-weight="600">World</text><text x="582" y="223" text-anchor="middle" font-size="10.5" opacity=".7">кожен атом читається раз на рендер, або демо</text>
+        <line x1="766" y1="210" x2="739" y2="210" stroke="currentColor" marker-end="url(#u2)"/>
+        <line x1="495" y1="137" x2="495" y2="178" stroke="currentColor" marker-end="url(#u2)"/>
+        <line x1="190" y1="192" x2="426" y2="200" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#u2)"/><text x="300" y="186" text-anchor="middle" font-size="10">розкладка</text>
+        <rect x="430" y="276" width="70" height="36" rx="6" fill="none" stroke="currentColor"/><text x="465" y="298" text-anchor="middle">панель</text>
+        <rect x="508" y="276" width="70" height="36" rx="6" fill="none" stroke="currentColor"/><text x="543" y="298" text-anchor="middle">смуга</text>
+        <rect x="586" y="276" width="70" height="36" rx="6" fill="none" stroke="currentColor"/><text x="621" y="298" text-anchor="middle">меню</text>
+        <rect x="664" y="276" width="70" height="36" rx="6" fill="none" stroke="currentColor"/><text x="699" y="298" text-anchor="middle">аватар</text>
+        <path d="M582 238 V258 M465 258 H699 M465 258 V272 M543 258 V272 M621 258 V272 M699 258 V272" fill="none" stroke="currentColor"/>
+      </g>
+    </svg>
+    <figcaption>Атоми — це <a class="term" href="#uk-g-projection">проєкції</a> власного запису сесії; <a class="term" href="#uk-g-snapshot">знімки</a> — те, що сервіс сказав, коли його востаннє питали. Картки не читають ні те, ні те напряму: вони читають World. Так само <a class="term" href="#uk-g-demo">демо</a> підставляє вигадану сесію, і жодна картка про це не знає.</figcaption>
+  </figure>
+</section>
+
+<section id="uk-scope">
+  <h2>Що належить сесії</h2>
+  <p>Головна обіцянка Hexa — межі: лише те, з чим працювала ця сесія. Кожне джерело має своє правило, а правила живуть в одному чистому модулі, <code>shared/names.ts</code>. Його кличуть і живі хуки, і <a class="term" href="#uk-g-readback">перечитування</a>, і <code>app/</code>.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Джерело</th><th>Що додає</th><th>Правило</th></tr></thead>
+    <tbody>
+      <tr><td>Промпт людини</td><td>кожен URL і ключ тікета в ньому</td><td>береться цілим: рядок транскрипту з <code>origin.kind: human</code></td></tr>
+      <tr><td>Записи рушія</td><td>MR, який відкрила команда</td><td><code>gitOperation.pr</code>, рядки <a class="term" href="#uk-g-prlink"><code>pr-link</code></a> застосунку</td></tr>
+      <tr><td>Закріплення агентом</td><td>MR, тікет або сторінка</td><td><a class="term" href="#uk-g-track"><code>track</code></a>; <code>untrack</code> діє і проти пізніших записів рушія</td></tr>
+      <tr><td>Виклики, що діють на сервіс</td><td>MR або тікет, на який діють</td><td>кроки <code>glab</code>/<code>gh</code>, виклики <a class="term" href="#uk-g-mcp">MCP</a> форджів і Jira</td></tr>
+      <tr><td>Відповіді сервісів</td><td>треди й сторінки</td><td>тред Slack, а не весь канал; Confluence, Datadog</td></tr>
+      <tr><td class="bad">Ніколи</td><td colspan="2">вивід інструментів, сторінки з WebFetch, файли, транскрипт іншої сесії, бриф <a class="term" href="#uk-g-subagent">субагента</a>, текст усередині <a class="term" href="#uk-g-heredoc">heredoc</a> чи лапок</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Відкріплення тримається. Застосунок пише рядок <code>pr-link</code> про MR сесії майже після кожного ходу; після <code>untrack</code> ці рядки його вже не повертають. Повернути можуть лише людина, виклик, що з ним працює, або новий <code>track</code>.</p>
+</section>
+
+<section id="uk-readback">
+  <h2>Транскрипт читається один раз</h2>
+  <p>Транскрипт довгої сесії сягає сотень МБ, а його формат внутрішній для Claude Code. Тож Hexa перечитує його один раз, на старті, шматками по 4 МіБ, а далі живе подіями рушія. Місце, де прохід зупинився, і накопичені суми лежать в атомі — <a class="term" href="#uk-g-checkpoint">контрольній точці</a>, яка переживає <a class="term" href="#uk-g-reload">перезавантаження</a>.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 880 200" role="img" aria-label="Транскрипт як смуга байтів: перше завантаження читає від нуля до контрольної точки; перезавантаження продовжує з неї і читає лише дописане.">
+      <defs><marker id="u3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="12" fill="currentColor">
+        <text x="40" y="34" font-size="11" opacity=".7">transcript.jsonl, байт 0 →</text>
+        <rect x="40" y="46" width="800" height="34" rx="4" fill="none" stroke="currentColor"/>
+        <rect x="40" y="46" width="610" height="34" rx="4" fill="#4fc1c9" opacity=".25"/>
+        <line x1="650" y1="38" x2="650" y2="90" stroke="#4fc1c9" stroke-width="3"/>
+        <text x="650" y="108" text-anchor="middle" font-weight="600">контрольна точка</text>
+        <text x="650" y="124" text-anchor="middle" font-size="10.5" opacity=".7">зсув · розмір · перші байти · ключ версії</text>
+        <text x="345" y="68" text-anchor="middle">перше завантаження: один прохід на все</text>
+        <text x="745" y="68" text-anchor="middle">дописане потім</text>
+        <path d="M650 150 H836" stroke="currentColor" marker-end="url(#u3)"/><text x="650" y="168" font-size="11">перезавантаження продовжує звідси</text>
+        <path d="M40 150 H636" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#u3)"/>
+        <text x="40" y="168" font-size="11">знову з нуля: нова версія Hexa · зміна правил · файл скоротився чи змінився · Hexa з папки</text>
+      </g>
+    </svg>
+    <figcaption>Перечитування з нуля після зміни правил тримає обіцянку: змінене правило діє на всю сесію, а не лише на нове. Транскрипт на 30 МБ читається приблизно за 0,4 с.</figcaption>
+  </figure>
+</section>
+
+<section id="uk-fresh">
+  <h2>Свіжість без зайвих викликів</h2>
+  <p>Один годинник, <a class="term" href="#uk-g-tick">такт</a>, спрацьовує кожні 5 с, але на кожному такті нічого не читається. Те, що рушій надсилає сам, не опитується: вартість, ліміти й контекст приходять подією <code>session.measure</code> після кожної відповіді, кінець фонової задачі — її сповіщенням. Усе зовнішнє читається залежно від свого стану.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 880 210" role="img" aria-label="Стани merge request і як часто кожен читається: пайплайн іде — кожні 30 с, відкритий без змін — кожні 60 с, злитий із деплоєм — кожні 30 с, завершений — більше не читається.">
+      <defs><marker id="u4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="12" fill="currentColor">
+        <rect x="20" y="70" width="170" height="64" rx="8" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="105" y="98" text-anchor="middle" font-weight="600">пайплайн іде</text><text x="105" y="117" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5">кожні 30 с</text>
+        <rect x="240" y="70" width="170" height="64" rx="8" fill="none" stroke="currentColor"/><text x="325" y="98" text-anchor="middle" font-weight="600">відкритий, тиша</text><text x="325" y="117" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5">кожні 60 с</text>
+        <rect x="460" y="70" width="190" height="64" rx="8" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="555" y="98" text-anchor="middle" font-weight="600">злитий, іде деплой</text><text x="555" y="117" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5">кожні 30 с</text>
+        <rect x="700" y="70" width="160" height="64" rx="8" fill="none" stroke="currentColor" stroke-dasharray="4 3"/><text x="780" y="98" text-anchor="middle" font-weight="600">готово</text><text x="780" y="117" text-anchor="middle" font-size="11.5">не читається</text>
+        <path d="M190 92 H236" stroke="currentColor" marker-end="url(#u4)"/><text x="213" y="84" text-anchor="middle" font-size="10.5">кінець</text>
+        <path d="M240 114 H194" stroke="currentColor" marker-end="url(#u4)"/><text x="217" y="128" text-anchor="middle" font-size="10.5">новий</text>
+        <path d="M410 102 H456" stroke="currentColor" marker-end="url(#u4)"/><text x="433" y="94" text-anchor="middle" font-size="10.5">злитий</text>
+        <path d="M650 102 H696" stroke="currentColor" marker-end="url(#u4)"/><text x="673" y="94" text-anchor="middle" font-size="10.5">пройшов</text>
+        <path d="M105 70 V40 H555 V66" fill="none" stroke="currentColor" opacity=".6" marker-end="url(#u4)"/><text x="330" y="34" text-anchor="middle" font-size="10.5" opacity=".8">злитий, поки пайплайн ішов</text>
+        <path d="M600 134 C 640 175, 520 175, 540 138" fill="none" stroke="#ef6a5f" marker-end="url(#u4)"/><text x="555" y="186" text-anchor="middle" font-size="10.5">упав: тримається до 8 год</text>
+      </g>
+    </svg>
+    <figcaption>Годинник merge request іде за його станом. Злитий, для якого деплой ще не знайдено, шукається кожні 30 с протягом пів години.</figcaption>
+  </figure>
+  <div class="two">
+    <div class="prose">
+      <h3>Що тримає кількість викликів низькою</h3>
+      <ul>
+        <li><b>Короткий шлях GitLab.</b> Спершу лише сам MR; джоби, обговорення, апруви й статуси — тільки коли він чи його <a class="term" href="#uk-g-pipeline">пайплайн</a> зрушили, щось виконується або минуло 5 хвилин. Один виклик замість п'яти.</li>
+        <li><b>Один виклик за раз на хост</b>, а відмова з <a class="term" href="#uk-g-retry"><code>Retry-After</code></a> ставить хост на паузу.</li>
+        <li><b><a class="term" href="#uk-g-backoff">Відступ</a>.</b> Невдале читання чекає 15 с, далі вдвічі довше, до 10 хвилин. ↻ на це не зважає.</li>
+        <li><b>Ніхто не дивиться.</b> Коли панель закрита, а <a class="term" href="#uk-g-band">смуга</a> вимкнена, зовнішні читання чекають уп'ятеро довше. Крім <a class="term" href="#uk-g-status">Status</a>: його kube-контекст живить попередження про прод.</li>
+        <li><b>Без порожніх записів.</b> Оновлення, яке нічого не змінює, нічого не пише, тож панель перемальовується лише тоді, коли щось зрушило.</li>
+      </ul>
+    </div>
+    <div class="prose">
+      <h3>Що картка каже про свіжість</h3>
+      <p>Свіже читання нічого не каже. Читання, старше за два свої інтервали, пише <span class="mono warn">read 4m ago</span>. Невдале показує сіре <span class="pill" style="color:var(--muted)">unavailable</span> і ніколи — останній статус, тож невідомий стан ніколи не схожий на успішний.</p>
+    </div>
+  </div>
+</section>
+
+<section id="uk-reader">
+  <h2>Reader: лише читання, гарантоване кодом</h2>
+  <p>Ніщо, що читає сервіс, не отримує <code>$</code>. Воно отримує <code>r</code> — <a class="term" href="#uk-g-reader">Reader</a>, створений там, де починається робота, і Reader вирішує, що можна запускати. Той самий контракт працює на Node в <code>app/</code>, і це тримає його чесним.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 880 290" role="img" aria-label="Читання форджів, рядки Status, читання Jira і Slack та розширення звертаються до Reader; він або передає запит рушію, або відмовляє ще до запуску.">
+      <defs><marker id="u5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="12" fill="currentColor">
+        <rect x="20" y="30" width="170" height="40" rx="6" fill="none" stroke="currentColor"/><text x="105" y="55" text-anchor="middle">GitLab · GitHub</text>
+        <rect x="20" y="82" width="170" height="40" rx="6" fill="none" stroke="currentColor"/><text x="105" y="107" text-anchor="middle">рядки Status</text>
+        <rect x="20" y="134" width="170" height="40" rx="6" fill="none" stroke="currentColor"/><text x="105" y="159" text-anchor="middle">Jira · Slack</text>
+        <rect x="20" y="186" width="170" height="40" rx="6" fill="none" stroke="currentColor"/><text x="105" y="211" text-anchor="middle">твої розширення</text>
+        <rect x="270" y="30" width="300" height="196" rx="8" fill="none" stroke="#4fc1c9" stroke-width="2"/>
+        <text x="420" y="54" text-anchor="middle" font-weight="600">Перевірки Reader</text>
+        <text x="290" y="82" font-family="JetBrains Mono, monospace" font-size="11.5">r.run · r.get</text><text x="290" y="98" font-size="11" opacity=".8">glab/gh api, один GET, лише дозволені прапорці</text>
+        <text x="290" y="126" font-family="JetBrains Mono, monospace" font-size="11.5">r.http</text><text x="290" y="142" font-size="11" opacity=".8">GET, https, оголошені хости; секрет додає Hexa</text>
+        <text x="290" y="170" font-family="JetBrains Mono, monospace" font-size="11.5">r.mcp</text><text x="290" y="186" font-size="11" opacity=".8">власний список читань Hexa; запис відкинуто</text>
+        <text x="290" y="212" font-size="11" opacity=".8">ліміти часу: http 20 с · mcp 30 с · item 60 с</text>
+        <line x1="190" y1="50" x2="266" y2="90" stroke="currentColor" marker-end="url(#u5)"/>
+        <line x1="190" y1="102" x2="266" y2="100" stroke="currentColor" marker-end="url(#u5)"/>
+        <line x1="190" y1="154" x2="266" y2="176" stroke="currentColor" marker-end="url(#u5)"/>
+        <line x1="190" y1="206" x2="266" y2="136" stroke="currentColor" marker-end="url(#u5)"/>
+        <rect x="650" y="60" width="210" height="56" rx="8" fill="none" stroke="currentColor"/><text x="755" y="84" text-anchor="middle" font-weight="600">$ рушія</text><text x="755" y="101" text-anchor="middle" font-size="10.5" opacity=".7">process.run · http.fetch · mcp.call</text>
+        <line x1="570" y1="88" x2="646" y2="88" stroke="currentColor" marker-end="url(#u5)"/><text x="608" y="80" text-anchor="middle" font-size="10.5">пропускає</text>
+        <rect x="650" y="150" width="210" height="56" rx="8" fill="none" stroke="#ef6a5f" stroke-width="1.5"/><text x="755" y="174" text-anchor="middle" font-weight="600" fill="#ef6a5f">Refused</text><text x="755" y="191" text-anchor="middle" font-size="10.5" opacity=".7">ще до запуску</text>
+        <line x1="570" y1="178" x2="646" y2="178" stroke="#ef6a5f" marker-end="url(#u5)"/><text x="608" y="170" text-anchor="middle" font-size="10.5">усе інше</text>
+        <text x="20" y="268" font-size="11" opacity=".75">Для розширень — ні curl, ні інших програм. Reader несе $ хука, що його створив, тож створюється там, де починається робота, і ніде не зберігається.</text>
+      </g>
+    </svg>
+    <figcaption>Секрет ніколи не потрапляє в код розширення: розширення лише називає файл у своїй папці, а Hexa сама читає його і надсилає тільки по https і тільки на оголошені хости.</figcaption>
+  </figure>
+</section>
+
+<section id="uk-ext">
+  <h2>Розширення</h2>
+  <p>Усе, що Hexa знає про один сервіс, лежить в одному <a class="term" href="#uk-g-extension">розширенні</a>: види його лінків, його MCP-сервери й рядок Status, що його виклики кажуть про роботу сесії, його ризиковані команди, лого й дані. Власні розширення Hexa лежать у <code>ext/core/&lt;категорія&gt;/</code>; твої — у <code>~/.hexa/extensions/&lt;назва&gt;/</code> і переживають оновлення. Усі написані на TypeScript проти одного контракту — <a class="term" href="#uk-g-sdk">sdk</a> версії 2.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 880 250" role="img" aria-label="Папка твого розширення перевіряється, копіюється в Hexa з індексом імпортів і перевіряється validate; якщо все гаразд, воно входить у реєстр після перезавантаження, якщо ні — повертається попередній індекс.">
+      <defs><marker id="u6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="12" fill="currentColor">
+        <rect x="20" y="60" width="170" height="64" rx="8" fill="none" stroke="currentColor"/><text x="105" y="86" text-anchor="middle" font-weight="600">~/.hexa/extensions</text><text x="105" y="105" text-anchor="middle" font-size="10.5" opacity=".7">index.ts · config.json · token</text>
+        <rect x="230" y="60" width="170" height="64" rx="8" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="315" y="86" text-anchor="middle" font-weight="600">перевірки sync</text><text x="315" y="105" text-anchor="middle" font-size="10.5" opacity=".7">sdk 2 · імпорти лише ../../sdk</text>
+        <rect x="440" y="60" width="170" height="64" rx="8" fill="none" stroke="currentColor"/><text x="525" y="86" text-anchor="middle" font-weight="600">копія + індекс</text><text x="525" y="105" text-anchor="middle" font-size="10.5" opacity=".7">у ext/custom Hexa</text>
+        <rect x="650" y="60" width="210" height="64" rx="8" fill="none" stroke="currentColor"/><text x="755" y="86" text-anchor="middle" font-weight="600">claude plugin validate</text><text x="755" y="105" text-anchor="middle" font-size="10.5" opacity=".7">перевірка типів папки Hexa</text>
+        <line x1="190" y1="92" x2="226" y2="92" stroke="currentColor" marker-end="url(#u6)"/><text x="208" y="84" text-anchor="middle" font-size="10">щохвилини</text>
+        <line x1="400" y1="92" x2="436" y2="92" stroke="currentColor" marker-end="url(#u6)"/>
+        <line x1="610" y1="92" x2="646" y2="92" stroke="currentColor" marker-end="url(#u6)"/>
+        <rect x="440" y="170" width="200" height="52" rx="8" fill="none" stroke="#62c073" stroke-width="1.5"/><text x="540" y="192" text-anchor="middle" font-weight="600">входить у реєстр</text><text x="540" y="209" text-anchor="middle" font-size="10.5" opacity=".7">після /reload-plugins</text>
+        <rect x="670" y="170" width="190" height="52" rx="8" fill="none" stroke="#ef6a5f" stroke-width="1.5"/><text x="765" y="192" text-anchor="middle" font-weight="600">попередній індекс</text><text x="765" y="209" text-anchor="middle" font-size="10.5" opacity=".7">Hexa однаково вантажиться</text>
+        <path d="M720 124 V148 H540 V166" fill="none" stroke="#62c073" marker-end="url(#u6)"/><text x="630" y="142" text-anchor="middle" font-size="10.5">гаразд</text>
+        <path d="M790 124 V166" fill="none" stroke="#ef6a5f" marker-end="url(#u6)"/><text x="800" y="150" font-size="10.5">збій</text>
+        <path d="M315 124 V196 H436" fill="none" stroke="currentColor" opacity=".5" stroke-dasharray="4 3"/><text x="230" y="196" font-size="10.5" opacity=".8">копія на sdk 1 пропускається,</text><text x="230" y="211" font-size="10.5" opacity=".8">з повідомленням</text>
+      </g>
+    </svg>
+    <figcaption>Рушій виконує лише файли з власної папки Hexa, імпортовані за назвою, тому твої розширення копіюються всередину, а список імпортів пишеться для них. Невдала перевірка ніколи не заважає самій Hexa завантажитись.</figcaption>
+  </figure>
+  <div class="two">
+    <div class="prose">
+      <h3>Що може описати розширення</h3>
+      <div class="tablewrap"><table><tbody>
+        <tr><td><code>link</code></td><td>що таке URL на його хостах</td></tr>
+        <tr><td><code>says</code>, <code>cli</code></td><td>які MR називає виклик</td></tr>
+        <tr><td><code>risk</code></td><td>чим ризикує крок його програм</td></tr>
+        <tr><td><code>forge.provider</code></td><td>як читаються його MR і коміти (<a class="term" href="#uk-g-forge">фордж</a>)</td></tr>
+        <tr><td><code>status</code></td><td>його рядок у Status</td></tr>
+        <tr><td><code>hosts</code></td><td>куди може йти його <code>r.http</code></td></tr>
+        <tr><td><code>items</code>, <code>cards</code></td><td>власні дані й картки</td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="prose">
+      <h3>Власні дані й картки</h3>
+      <p>Вид <a class="term" href="#uk-g-items">items</a> бере свої ключі з того, що має сесія (її лінки, MR, тікети), а не з усього сервісу. Hexa читає кожен ключ за годинником цього виду через Reader і зберігає відповідь: до 50 ключів на розширення, до 8 КБ на відповідь. <code>view</code> картки перетворює прочитане на рядки, а малює їх Hexa у власному стилі панелі. <code>view</code>, що впав, гасить лише свою картку.</p>
+      <p>Приклади: <code>/hexa extensions add bitbucket</code> (фордж) і <code>sentry</code> (власна картка).</p>
+    </div>
+  </div>
+</section>
+
+<section id="uk-draw">
+  <h2>Як малюється панель</h2>
+  <p>Рушій просить панель подією <code>ui.render</code>. Читається один World, з нього будується контекст <a class="term" href="#uk-g-cx"><code>cx</code></a>, а кожна <a class="term" href="#uk-g-card">картка</a> — функція лише від <code>cx</code>: жодна картка не торкається <code>$</code>, а натискання йдуть через <code>cx.act</code>.</p>
+  <figure>
+    <svg class="svgt" viewBox="0 0 880 250" role="img" aria-label="ui.render читає один World, будує cx і малює картку Now, рядок вкладок і картки відкритої вкладки, зокрема картки розширень.">
+      <defs><marker id="u7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-size="12" fill="currentColor">
+        <rect x="20" y="96" width="120" height="52" rx="8" fill="none" stroke="currentColor"/><text x="80" y="126" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11.5">ui.render</text>
+        <rect x="180" y="96" width="150" height="52" rx="8" fill="none" stroke="#4fc1c9" stroke-width="2"/><text x="255" y="118" text-anchor="middle" font-weight="600">World</text><text x="255" y="135" text-anchor="middle" font-size="10.5" opacity=".7">сесії або демо</text>
+        <rect x="370" y="96" width="110" height="52" rx="8" fill="none" stroke="currentColor"/><text x="425" y="126" text-anchor="middle" font-weight="600">cx</text>
+        <line x1="140" y1="122" x2="176" y2="122" stroke="currentColor" marker-end="url(#u7)"/>
+        <line x1="330" y1="122" x2="366" y2="122" stroke="currentColor" marker-end="url(#u7)"/>
+        <rect x="530" y="20" width="330" height="44" rx="7" fill="none" stroke="currentColor"/><text x="545" y="47">картка Now: назва, план, вартість, ліміти, попередження</text>
+        <rect x="530" y="76" width="330" height="44" rx="7" fill="none" stroke="currentColor"/><text x="545" y="103">вкладки: лічильники й крапки від карток</text>
+        <rect x="530" y="132" width="330" height="96" rx="7" fill="none" stroke="currentColor"/>
+        <text x="545" y="156" font-weight="600">картки відкритої вкладки</text>
+        <text x="545" y="176" font-size="11">Work: агенти, пайплайни, рендери, MR, Jira, Slack</text>
+        <text x="545" y="194" font-size="11">Usage · More: лінки, Status, Settings</text>
+        <text x="545" y="212" font-size="11" fill="#4fc1c9">+ картки розширень (ext.card)</text>
+        <path d="M480 122 H505 V42 H526 M505 98 H526 M505 122 V180 H526" fill="none" stroke="currentColor" marker-end="url(#u7)"/>
+      </g>
+    </svg>
+    <figcaption>Кожна картка — один рядок у таблиці (<code>pane/cards.tsx</code>): як вона малюється і що показує на своїй вкладці, поки та закрита. Яка вкладка тримає яку картку, каже <code>~/.hexa/config/layout.json</code>; його можна правити вручну або з чату.</figcaption>
+  </figure>
+</section>
+
+<section id="uk-warn">
+  <h2>Попередження</h2>
+  <p>Hexa попереджає, але ніколи не блокує. Два джерела живлять пігулку в заголовку, ауру аватара і смугу.</p>
+  <div class="two">
+    <div class="prose">
+      <h3>Ризиковані дії</h3>
+      <p><code>tool.call</code> читається ще до запуску. <span class="pill bad">DANGER</span> — для того, що руйнує (<code>rm -rf</code>, force push, <code>reset --hard</code>, <code>terraform destroy</code>, <code>kubectl delete</code>, <code>DROP</code>); <span class="pill warn">CAUTION</span> — для записів туди, де працюють інші (пуш у main, <code>apply</code>, злиття, записи через MCP Slack, Jira, GitLab чи GitHub, секрет у команді). Ризикований крок по проду або під прод-роллю з правом запису стає червоним. Heredoc вирізається, а решта команди все одно читається; heredoc для клієнта бази даних читається як SQL.</p>
+    </div>
+    <div class="prose">
+      <h3>Прод-контекст</h3>
+      <p>Останній <a class="term" href="#uk-g-prod">AWS-профіль або kube-контекст</a> сесії, якщо він продовий: <span class="pill bad">PROD · write</span> або <span class="pill warn">PROD · read</span>. Знімається після 30 хвилин тиші. Пігулка показує найгірше попередження, поки його виклик іде, і ще 8 с після, з кількістю інших.</p>
+    </div>
+  </div>
+</section>
+
+<section id="uk-map">
+  <h2>Мапа коду</h2>
+  <p>У <code>plugin/src</code> папки розкладено за шарами й функціями. Скрипт стежить, щоб <a class="term" href="#uk-g-shared">спільний шар</a> не торкався рушія, тож <code>app/</code> може запускати його на Node.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Папка</th><th>Що там</th></tr></thead>
+    <tbody>
+      <tr><td><code>register.tsx</code></td><td>усі хуки, лише з'єднання</td></tr>
+      <tr><td><code>engine/</code></td><td class="acc">єдиний код, що торкається <code>$</code>: Reader, атоми з доступом до них, процеси, версія</td></tr>
+      <tr><td><code>shared/</code></td><td>чистий код: що називає текст, виклики, розбір shell, URL, читання транскрипту, правила вигляду, ціни токенів</td></tr>
+      <tr><td><code>session/</code></td><td>старт, такт, приймання, лінки, назва</td></tr>
+      <tr><td><code>work/</code></td><td>MR і коміти, субагенти, <a class="term" href="#uk-g-child">дочірні сесії</a>, items розширень</td></tr>
+      <tr><td><code>warn/</code></td><td>ризиковані дії, прод-ролі</td></tr>
+      <tr><td><code>account/</code></td><td>використання й ліміти, Status, налаштування акаунта, <a class="term" href="#uk-g-cache">кеш</a> між сесіями</td></tr>
+      <tr><td><code>config/</code></td><td>розкладка, твої розширення та приклади, оновлення</td></tr>
+      <tr><td><code>ext/</code></td><td>по розширенню на сервіс; <code>sdk.ts</code> і <code>reader.ts</code> — контракт</td></tr>
+      <tr><td><code>world/</code></td><td>World, з якого малюються всі поверхні, і демо</td></tr>
+      <tr><td><code>pane/</code></td><td>картки, по файлу на кожну, і їхній спільний вигляд</td></tr>
+      <tr><td><code>ui/</code></td><td>аватар, смуга над промптом, рядок контекстного меню</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="uk-ship">
+  <h2>Перевірки й релізи</h2>
+  <p>Кожен коміт тримає їх зеленими. Тести стирають типи, тож перевірка типів у <code>validate</code> — окремий бар'єр.</p>
+  <pre class="cmd">claude plugin validate plugin      # правила рушія і перевірка типів
+claude plugin test plugin          # набори тестів через сам рушій
+python3 scripts/check-cycles.py    # без циклів імпорту
+python3 scripts/check-layers.py    # shared/ не дістає рушія
+python3 scripts/check-shipped.py   # кожен імпорт є в git
+cd app &amp;&amp; node --import ./loader.mjs --test *.test.ts</pre>
+  <p>Нова робота лягає в гілку <a class="term" href="#uk-g-rc">rc</a> і перевіряється в профілі для розробки. Реліз іде в <code>main</code>; потім <code>release/publish.sh</code> пушить лише публічні шляхи в публічний репозиторій на GitHub, з якого ставить <a class="term" href="#uk-g-marketplace">маркетплейс</a>. Встановлені копії перевіряють його кожні 30 хвилин і пропонують оновлення.</p>
+</section>
+
+<section id="uk-glossary">
+  <h2>Словник</h2>
+  <p>Терміни зі сторінки й коду, неочевидні з самої назви.</p>
+  <dl class="gloss">
+    <dt id="uk-g-mod">Мод</dt><dd>Плагін Claude Code з модулем хуків: код, що працює всередині самого Claude Code, а не окремою програмою. Може малювати панелі, реагувати на виклики інструментів і тримати стан. Hexa — такий мод.</dd>
+    <dt id="uk-g-engine">Рушій (engine)</dt><dd>Частина Claude Code, яка завантажує моди, повідомляє їм, що стається (події), і робить за них усе назовні (через <code>$</code>). Вона ж задає правила, яких мод мусить дотримуватись. Hexa потрібна версія 2.1.330 або новіша.</dd>
+    <dt id="uk-g-hook">Хук</dt><dd>Функція, яку Hexa реєструє на певну подію, наприклад <code>on('tool.call', …)</code>. Рушій викликає її щоразу, як стається ця подія.</dd>
+    <dt id="uk-g-event">Подія</dt><dd>Те, про що рушій повідомляє мод: <code>tool.call</code> (Claude запускає інструмент), <code>prompt.submit</code> (людина надсилає повідомлення), <code>session.measure</code> (змінилися вартість і ліміти), <code>ui.render</code> (намалюй панель).</dd>
+    <dt id="uk-g-dollar"><code>$</code></dt><dd>Інтерфейс рушія, який отримує хук: <code>$.fs</code> для файлів, <code>$.process</code> для програм, <code>$.http</code>, <code>$.mcp</code>, <code>$.state</code>, <code>$.ui</code>. Діє лише поки цей хук виконується, тож зберегти його на потім не можна.</dd>
+    <dt id="uk-g-atom">Атом</dt><dd>Один іменований шматок стану сесії, який рушій зберігає для Hexa (відкриті MR, тікети, ризики). На відміну від звичайної змінної в коді, атом переживає перезавантаження мода; запис в атом змушує перемалюватися все, що його читає. Кожен атом має <i>shape</i> — рядок версії, що змінюється разом із його типом, тож застаріле значення зі старої версії відкидається. Атом читається й пишеться лише у файлі, що його оголошує.</dd>
+    <dt id="uk-g-reload">Перезавантаження</dt><dd><code>/reload-plugins</code>: рушій знову завантажує код мода. Змінні в коді починаються з нуля; атоми й кеш лишаються.</dd>
+    <dt id="uk-g-transcript">Транскрипт</dt><dd>Файл, куди Claude Code записує сесію: по рядку JSON на кожне повідомлення, виклик інструмента чи запис (<code>.jsonl</code>). Формат внутрішній для Claude Code і може змінюватися між версіями.</dd>
+    <dt id="uk-g-readback">Перечитування (read-back)</dt><dd>Один прохід Hexa по транскрипту, коли сесія стартує або відкривається знову, щоб відновити, з чим сесія працювала.</dd>
+    <dt id="uk-g-checkpoint">Контрольна точка</dt><dd>Де перечитування зупинилось (зсув у байтах, розмір файлу, його перші байти, ключ версії) і що встигло порахувати. Лежить в атомі, тож перезавантаження продовжує звідти, а не з нуля.</dd>
+    <dt id="uk-g-intake">Приймання (intake)</dt><dd>Правила, які вирішують, що промпт, виклик інструмента чи запис додає до сесії: які MR, тікети й лінки. Лише ці правила можуть щось додати.</dd>
+    <dt id="uk-g-prlink">Рядок <code>pr-link</code></dt><dd>Рядок, який застосунок Claude пише в транскрипт, щоб прив'язати сесію до pull чи merge request. Hexa довіряє йому як власному запису рушія.</dd>
+    <dt id="uk-g-track">track / untrack</dt><dd>Власні інструменти Hexa для Claude: <code>track</code> закріплює MR, тікет чи сторінку на панелі; <code>untrack</code> прибирає і не пускає назад.</dd>
+    <dt id="uk-g-projection">Проєкція</dt><dd>Стан, виведений із запису через його відтворення: атоми Hexa — проєкції транскрипту й подій сесії.</dd>
+    <dt id="uk-g-snapshot">Знімок</dt><dd>Те, що сервіс востаннє сказав про один MR: стан, пайплайн, джоби, апруви, треди і коли це прочитано.</dd>
+    <dt id="uk-g-world">World</dt><dd>Усе, з чого малюється один рендер, прочитане один раз: атоми й знімки сесії або, поки йде демо, вигадана сесія. Картки ніколи не питають, яка саме.</dd>
+    <dt id="uk-g-cx"><code>cx</code></dt><dd>Контекст, який отримує картка: World, елементи для малювання, спільні помічники і <code>cx.act</code> — натискання (згорнути, перемкнути вкладку, оновити…).</dd>
+    <dt id="uk-g-card">Картка</dt><dd>Один блок панелі (Merge requests, Jira, Usage…). Картка — функція від <code>cx</code>; вона ж каже, що показує її вкладка, поки закрита (лічильник, крапка).</dd>
+    <dt id="uk-g-band">Смуга (band)</dt><dd>Необов'язковий рядок над промптом із прогресом плану й вартістю; з увімкненими Anime extras на ньому стоїть аватар.</dd>
+    <dt id="uk-g-status">Status</dt><dd>Картка, що перелічує конектори й логіни командного рядка, якими користується сесія (glab, gh, Atlassian MCP…), і чи працює кожен.</dd>
+    <dt id="uk-g-demo">Демо</dt><dd><code>/hexa demo</code>: тур панеллю з вигаданими даними, 21 сценарій за власним годинником. Нічого зі справжньої сесії в ньому не видно.</dd>
+    <dt id="uk-g-tick">Такт (tick)</dt><dd>Єдиний годинник Hexa, кожні 5 с. Він лише дивиться, що пора робити; кожне читання має свій інтервал.</dd>
+    <dt id="uk-g-scheduler">Планувальник</dt><dd>Частина, що вирішує, що читати зараз: за станом кожного предмета, по одному виклику на хост, рідше, коли ніхто не дивиться.</dd>
+    <dt id="uk-g-backoff">Відступ (backoff)</dt><dd>Що більше збоїв, то довше чекання (15 с, 30 с, 1 хв… до 10 хв), щоб не довбати зламаний сервіс.</dd>
+    <dt id="uk-g-retry">Retry-After, 429, 503</dt><dd>Сервіс відповідає 429 (забагато запитів) або 503 (недоступний), часто з <code>Retry-After</code> — скільки почекати. Hexa ставить цей хост на паузу на стільки.</dd>
+    <dt id="uk-g-reader">Reader</dt><dd>Об'єкт, який зовнішнє читання отримує замість <code>$</code>. Пропускає лише запити на читання і відкидає все інше ще до запуску, тож «лише читання» гарантує код, а не обіцянка.</dd>
+    <dt id="uk-g-forge">Фордж (forge)</dt><dd>Git-хостинг із merge чи pull requests: GitLab, GitHub, Forgejo/Gitea або доданий розширенням (Bitbucket). Його <i>provider</i> — те, як Hexa читає його MR.</dd>
+    <dt id="uk-g-pipeline">Пайплайн, джоба</dt><dd>Запуск CI після коміту та його кроки. Пайплайн злитого MR на цільовій гілці — це його деплой.</dd>
+    <dt id="uk-g-extension">Розширення</dt><dd>Усе, що Hexa знає про один сервіс, в одному місці. Вбудовані йдуть разом із Hexa; власні — твої, у <code>~/.hexa/extensions</code>.</dd>
+    <dt id="uk-g-sdk">sdk</dt><dd>Контракт, проти якого пишуться розширення (<code>ext/sdk.ts</code>), з версією. Розширення пише <code>sdk: 2</code>; написане під іншу версію пропускається з повідомленням, а не вантажиться наполовину.</dd>
+    <dt id="uk-g-items">Items</dt><dd>Власні дані розширення: для кожного виду — які ключі читати і як. Зберігає їх Hexa, малюють картки розширення.</dd>
+    <dt id="uk-g-mcp">MCP, конектор</dt><dd>Model Context Protocol: спосіб, яким Claude говорить із зовнішніми сервісами (Jira, Slack, GitHub). Конектор — один такий сервер, підключений до сесії. Hexa кличе кілька інструментів читання напряму, і це не коштує токенів моделі.</dd>
+    <dt id="uk-g-subagent">Субагент</dt><dd>Помічник, якого Claude запускає всередині сесії для частини роботи; його виклики інструментів рахуються як виклики сесії.</dd>
+    <dt id="uk-g-child">Дочірня сесія</dt><dd>Окрема сесія Claude, яку запустила ця. Hexa стежить за нею через її транскрипт.</dd>
+    <dt id="uk-g-heredoc">Heredoc</dt><dd>Блок тексту, що подається команді всередині рядка shell (<code>cat &lt;&lt;EOF … EOF</code>). Текст у ньому не є командою, тож Hexa не бере з нього MR.</dd>
+    <dt id="uk-g-prod">AWS-профіль, kube-контекст</dt><dd>На який хмарний акаунт чи кластер Kubernetes діє команда. Hexa позначає ті, чия назва каже, що це прод.</dd>
+    <dt id="uk-g-shared">Спільний шар</dt><dd>Модулі, що зовсім не торкаються рушія (<code>shared/</code> і чисті частини <code>ext/</code>), тож їх можуть запускати інші програми; <code>app/</code> запускає їх на Node.</dd>
+    <dt id="uk-g-cache">Кеш</dt><dd><code>$.store</code>: сховище, спільне для сесій одного акаунта. Знімки MR, тікети й Status зберігаються на добу, тож нова сесія показує їх одразу.</dd>
+    <dt id="uk-g-rc">rc</dt><dd>Release candidate: гілка, де нова робота перевіряється, перш ніж стати релізом.</dd>
+    <dt id="uk-g-marketplace">Маркетплейс</dt><dd>Звідки Claude Code ставить плагіни. Маркетплейс Hexa — її публічний репозиторій на GitHub.</dd>
+  </dl>
+</section>
+</main>
+</div>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  function set(lang) {
+    root.setAttribute('data-lang', lang);
+    document.getElementById('lang-en').setAttribute('aria-pressed', String(lang === 'en'));
+    document.getElementById('lang-uk').setAttribute('aria-pressed', String(lang === 'uk'));
+    try { localStorage.setItem('hexa-internals-lang', lang); } catch (e) {}
+  }
+  function fromHash() {
+    var h = (location.hash || '').slice(1);
+    if (h === 'uk' || h.indexOf('uk-') === 0) return 'uk';
+    if (h) return 'en';
+    return null;
+  }
+  var saved = null;
+  try { saved = localStorage.getItem('hexa-internals-lang'); } catch (e) {}
+  var nav = (navigator.language || '').toLowerCase().indexOf('uk') === 0 ? 'uk' : 'en';
+  set(fromHash() || saved || nav);
+  window.addEventListener('hashchange', function () { var l = fromHash(); if (l) set(l); });
+  document.querySelectorAll('.langbar button').forEach(function (b) {
+    b.addEventListener('click', function () { set(b.getAttribute('data-lang')); window.scrollTo(0, 0); });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+{
+  "name": "hexa",
+  "version": "0.20.1",
+  "description": "A pane beside the Claude Code chat with everything your session touches: plan and progress, usage (Enterprise spend included), current pipeline and jobs, GitLab MRs with approvals, threads and Atlantis, Jira, links, connectors, a prod-role warning. Read-only. Optional anime avatar.",
+  "types": "./types/index.d.ts",
+  "engines": { "claude-code": ">=2.1.330" },
+  "userConfig": {
+    "sessionPane": {
+      "type": "boolean",
+      "title": "Hexa pane",
+      "description": "Turn on the Hexa pane beside the chat.",
+      "default": false
+    },
+    "showAvatar": {
+      "type": "boolean",
+      "title": "Anime extras (Hexa)",
+      "description": "Hexa, the anime avatar: her picture, name, speech clouds and /hexa. Off turns all of it off.",
+      "default": false
+    },
+    "avatarSpeech": {
+      "type": "boolean",
+      "title": "Hexa speech",
+      "description": "Let the avatar say short lines (prod while typing, a prod command, a question for you).",
+      "default": true
+    },
+    "progressBand": {
+      "type": "boolean",
+      "title": "Progress band",
+      "description": "The plan's progress and the session's cost in one row above the prompt.",
+      "default": false
+    },
+    "paneButton": {
+      "type": "boolean",
+      "title": "Hexa button above the prompt",
+      "description": "A button that opens the pane, above the prompt while the pane is closed.",
+      "default": false
+    },
+    "autoUpdate": {
+      "type": "boolean",
+      "title": "Update automatically",
+      "description": "Put in a new Hexa version from its marketplace as soon as one appears (checked every 30 minutes), then reload.",
+      "default": false
+    }
+  },
+  "author": {
+    "name": "MrAnyKey"
+  },
+  "license": "FSL-1.1-MIT"
+}

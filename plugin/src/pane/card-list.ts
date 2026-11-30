@@ -1,0 +1,18 @@
+// Every card a tab can hold: its id (in the layout file, the chat's layout tool, the render) and what it is. A leaf, so
+// the layout's parser can know the ids without importing the cards; how each one draws and what it says on its tab is
+// in cards.tsx, which must name every id here (its type says so).
+export const CARD_LIST = {
+  agents: 'subagents and the sessions this one started',
+  pipeline: 'Work in progress: commits, MRs, pipelines, deploys',
+  creative: 'Creative apps: Blender, Resolve, renders',
+  mrs: 'Merge requests',
+  jira: 'Jira tickets',
+  slack: 'Slack threads',
+  usage: 'Usage: cost, cache, tokens',
+  links: 'Links',
+  status: 'Status: connectors and CLI logins',
+  settings: 'Settings',
+} as const
+
+export type CardId = keyof typeof CARD_LIST
+export const isCardId = (id: string): id is CardId => id in CARD_LIST
