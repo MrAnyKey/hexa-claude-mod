@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/icon.png" width="96" height="96" alt="Hexa icon">
+  <img src="docs/img/icon.png" width="160" height="160" alt="Hexa icon">
 </p>
 
 <h1 align="center">Hexa</h1>
@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MrAnyKey/hexa/releases"><img src="https://img.shields.io/github/v/release/MrAnyKey/hexa?label=release&color=7c6cf0" alt="Latest release"></a>
+  <a href="https://github.com/MrAnyKey/hexa-claude-mod/releases"><img src="https://img.shields.io/github/v/release/MrAnyKey/hexa-claude-mod?label=release&color=7c6cf0" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Claude_Code-%E2%89%A5_2.1.330-d97757" alt="Claude Code 2.1.330 or later">
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-FSL--1.1--MIT-3b82f6" alt="License: FSL-1.1-MIT"></a>
 </p>
@@ -28,7 +28,7 @@ risky. Nothing from other sessions, nothing it did not touch.
 In Claude Code:
 
 ```
-/plugin marketplace add MrAnyKey/hexa
+/plugin marketplace add MrAnyKey/hexa-claude-mod
 /plugin install hexa@hexa
 /hexa on
 ```
@@ -86,6 +86,12 @@ waits for you. **Off by default**; one switch in Settings turns all of it on or 
 [Development](docs/development.md)
 
 Website: [hexa.mranykey.com](https://hexa.mranykey.com)
+
+## Feedback
+
+Found a bug, or missing something? Tell us through the [feedback form](https://hexa.mranykey.com/#feedback) on the
+website: a bug report or a feature request, a screenshot or a short video if you have one. This repository is the
+published plugin only: it takes no issues or pull requests.
 
 ## License
 

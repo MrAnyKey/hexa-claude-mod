@@ -5,7 +5,7 @@
 In Claude Code:
 
 ```
-/plugin marketplace add MrAnyKey/hexa
+/plugin marketplace add MrAnyKey/hexa-claude-mod
 /plugin install hexa@hexa
 ```
 
@@ -22,7 +22,7 @@ Then turn the pane on (it is off until you do):
 The **stable** channel above gets releases only. The **dev** channel gets every build to try, from the `dev` branch:
 
 ```
-/plugin marketplace add https://github.com/MrAnyKey/hexa.git#dev
+/plugin marketplace add https://github.com/MrAnyKey/hexa-claude-mod.git#dev
 /plugin install hexa@hexa-dev
 ```
 
@@ -48,7 +48,7 @@ Add the marketplace and enable the plugin in managed settings, so every Claude C
 
 ```json
 {
-  "extraKnownMarketplaces": { "hexa": { "source": { "source": "github", "repo": "MrAnyKey/hexa" } } },
+  "extraKnownMarketplaces": { "hexa": { "source": { "source": "github", "repo": "MrAnyKey/hexa-claude-mod" } } },
   "enabledPlugins": { "hexa@hexa": true }
 }
 ```
