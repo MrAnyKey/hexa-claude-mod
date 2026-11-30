@@ -264,6 +264,8 @@ function build(now: number, t: number): { tour: DemoScene[]; moods: DemoScene[] 
   const force: SpRisk = { level: 'red', label: 'force push', detail: 'git push --force origin ops-123-waf', at: riskAt(1_000), prod: true }
   const merge: SpRisk = { level: 'amber', label: 'merge request', detail: 'glab mr merge 12 -R acme/api-gateway', at: riskAt(1_000), prod: true }
   const destroy: SpRisk = { level: 'red', label: 'terraform destroy · prod', detail: 'terraform destroy -target=aws_wafv2_web_acl.legacy -var-file=demo-prod.tfvars', at: riskAt(1_000) }
+  // What she says as a risky step starts, as register.tsx has her say it: the step, its command, in its colour.
+  const warn = (r: SpRisk) => ({ ...say(r.level === 'red' ? `careful — ${r.label}` : `heads up — ${r.label}`, r.detail, r.level === 'red' ? 'red' : 'amber'), at: r.at })
   const merged = (states: string[]): MrSnapshot => apiMr(jobs(API, STAGES, green), {
     state: 'merged', mergedAt: since(2 * MIN), updatedAt: since(2 * MIN), post: deploy(API, '9e41d07', 4861, states, since(20_000)),
   })
@@ -297,14 +299,14 @@ function build(now: number, t: number): { tour: DemoScene[]; moods: DemoScene[] 
       ag: [agent(1, 'running', now), agent(2, 'running', now)], kids: [kid(0, 'working', now)],
     }),
     sc('prod, can write', {
-      plan: steps(PLAN_WAF, 4), cost: cost(8), made, aws: prodWrite, mood: mood('working-terminal', 'AWS'), risks: fresh ? [force, apply] : [apply], speak: say('running on prod', 'demo-prod · Admin · terraform apply', 'red'),
+      plan: steps(PLAN_WAF, 4), cost: cost(8), made, aws: prodWrite, mood: mood('working-terminal', 'AWS'), risks: fresh ? [force, apply] : [apply], speak: fresh ? warn(force) : say('running on prod', 'demo-prod · Admin · terraform apply', 'red'),
       targets: [API], snaps: { [keyOf(API)]: apiMr(jobs(API, STAGES, green), { mergeStatus: 'mergeable', approvals: { required: 2, left: 0, by: ['reviewer', 'lead'] }, atlantis: { status: 'applied', add: 3, change: 1, destroy: 0, risk: 'Low', note: '' } }) },
     }, { live: true }),
     sc('merged, the deploy runs', {
-      plan: steps(PLAN_WAF, 5), cost: cost(9), made, aws: prodRead, mood: mood('reading', 'AWS'), risks: [...(fresh ? [merge] : []), { ...force, at: since(3 * MIN) }, apply], speak: say('reading prod', 'demo-prod · ReadOnly · aws wafv2 get-web-acl', 'amber'), targets: [API], snaps: { [keyOf(API)]: merged(['success', 'running', 'created']) },
+      plan: steps(PLAN_WAF, 5), cost: cost(9), made, aws: prodRead, mood: mood('reading', 'AWS'), risks: [...(fresh ? [merge] : []), { ...force, at: since(3 * MIN) }, apply], speak: fresh ? warn(merge) : say('reading prod', 'demo-prod · ReadOnly · aws wafv2 get-web-acl', 'amber'), targets: [API], snaps: { [keyOf(API)]: merged(['success', 'running', 'created']) },
     }, { live: true }),
     sc('the deploy passed, prod lapsed', {
-      plan: steps(PLAN_WAF, 6), cost: cost(10), made, aws: prodLapsed, mood: mood('success', 'GitLab'), risks: [...(fresh ? [destroy] : []), { ...merge, at: since(4 * MIN) }, { ...force, at: since(7 * MIN) }], speak: say('main pipeline passed', 'api-gateway !12', 'green'), targets: [API], snaps: { [keyOf(API)]: merged(['success', 'success', 'success']) }, open: { 'mr-closed': true },
+      plan: steps(PLAN_WAF, 6), cost: cost(10), made, aws: prodLapsed, mood: mood('success', 'GitLab'), risks: [...(fresh ? [destroy] : []), { ...merge, at: since(4 * MIN) }, { ...force, at: since(7 * MIN) }], speak: fresh ? warn(destroy) : say('main pipeline passed', 'api-gateway !12', 'green'), targets: [API], snaps: { [keyOf(API)]: merged(['success', 'success', 'success']) }, open: { 'mr-closed': true },
     }, { live: true }),
     sc('Jira, Slack and links', { plan: steps(PLAN_WAF, 6), cost: cost(11), made, mood: mood('reading', 'Jira'), tickets, ticketOrder: Object.keys(tickets), links, open: { 'jira-done': true } }),
     sc('what the session is connected to', {
