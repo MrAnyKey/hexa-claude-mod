@@ -60,6 +60,6 @@ People still turn the pane on themselves with `/hexa on`.
 Running Hexa from a checkout, the tests and how a release is made: [development.md](development.md).
 
 ```
-claude plugin validate plugin
-claude plugin test plugin
+claude plugin validate hexa-claude-mod
+claude plugin test hexa-claude-mod
 ```

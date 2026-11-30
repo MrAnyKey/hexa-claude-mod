@@ -403,7 +403,7 @@ html { scroll-behavior: smooth; }
 
 <section id="map">
   <h2>Code map</h2>
-  <p>Under <code>plugin/src</code>, folders by layer and by feature. A script keeps the <a class="term" href="#g-shared">shared layer</a> free of the engine, so <code>app/</code> can run it under Node.</p>
+  <p>Under <code>hexa-claude-mod/src</code>, folders by layer and by feature. A script keeps the <a class="term" href="#g-shared">shared layer</a> free of the engine, so <code>app/</code> can run it under Node.</p>
   <div class="tablewrap"><table>
     <thead><tr><th>Folder</th><th>What lives there</th></tr></thead>
     <tbody>
@@ -426,8 +426,8 @@ html { scroll-behavior: smooth; }
 <section id="ship">
   <h2>Checks and releases</h2>
   <p>Every commit keeps these green. Tests erase types, so the type check in <code>validate</code> is its own gate.</p>
-  <pre class="cmd">claude plugin validate plugin      # the engine's rules and a type check
-claude plugin test plugin          # the suites, run through the engine itself
+  <pre class="cmd">claude plugin validate hexa-claude-mod      # the engine's rules and a type check
+claude plugin test hexa-claude-mod          # the suites, run through the engine itself
 python3 scripts/check-cycles.py    # no import cycles
 python3 scripts/check-layers.py    # shared/ reaches no engine
 python3 scripts/check-shipped.py   # every import is held by git
@@ -784,7 +784,7 @@ cd app &amp;&amp; node --import ./loader.mjs --test *.test.ts</pre>
 
 <section id="uk-map">
   <h2>Мапа коду</h2>
-  <p>У <code>plugin/src</code> папки розкладено за шарами й функціями. Скрипт стежить, щоб <a class="term" href="#uk-g-shared">спільний шар</a> не торкався рушія, тож <code>app/</code> може запускати його на Node.</p>
+  <p>У <code>hexa-claude-mod/src</code> папки розкладено за шарами й функціями. Скрипт стежить, щоб <a class="term" href="#uk-g-shared">спільний шар</a> не торкався рушія, тож <code>app/</code> може запускати його на Node.</p>
   <div class="tablewrap"><table>
     <thead><tr><th>Папка</th><th>Що там</th></tr></thead>
     <tbody>
@@ -807,8 +807,8 @@ cd app &amp;&amp; node --import ./loader.mjs --test *.test.ts</pre>
 <section id="uk-ship">
   <h2>Перевірки й релізи</h2>
   <p>Кожен коміт тримає їх зеленими. Тести стирають типи, тож перевірка типів у <code>validate</code> — окремий бар'єр.</p>
-  <pre class="cmd">claude plugin validate plugin      # правила рушія і перевірка типів
-claude plugin test plugin          # набори тестів через сам рушій
+  <pre class="cmd">claude plugin validate hexa-claude-mod      # правила рушія і перевірка типів
+claude plugin test hexa-claude-mod          # набори тестів через сам рушій
 python3 scripts/check-cycles.py    # без циклів імпорту
 python3 scripts/check-layers.py    # shared/ не дістає рушія
 python3 scripts/check-shipped.py   # кожен імпорт є в git

@@ -45,8 +45,12 @@ export type World = {
   speak: { text: string; sub: string; tone: string; at: number; copy?: string } | null
   // The session's wrap-up notes, newest first.
   recaps: { text: string; at: number }[]
-  // A newer Hexa in the marketplace.
+  // A newer Hexa in the marketplace, whether its update runs and the step it reached (update.ts), and the release
+  // channel this copy is on ('' when loaded from a folder).
   update: string
+  updating: boolean
+  updateStep: string
+  channel: string
   settings: Settings
   // The scenario this is, while the demo runs.
   demo: (DemoScene & { index: number; count: number; held: boolean }) | null
@@ -61,7 +65,7 @@ export async function readWorld($: any): Promise<World> {
   ])
   const own: World = {
     targets, snaps, links, tickets, ticketOrder, access, aws, used, cost, plan, made, focus, commit, creative, agents, kids, risks, tokens, subs,
-    layout: layout.layout, live, items, folds, mood, speak, recaps, update: live.update, settings: { ...OPT }, demo: null,
+    layout: layout.layout, live, items, folds, mood, speak, recaps, update: live.update, updating: !!live.updating, updateStep: live.updateStep ?? '', channel: live.channel ?? '', settings: { ...OPT }, demo: null,
   }
   const scene = demoScene()
   return scene ? demoWorld(scene, own) : own

@@ -46,7 +46,7 @@ flowchart TB
 | 9 | Import cycles (done: step 1) | intake ↔ transcript, transcript → session → intake, session → poller → transcript, requests → links → intake → requests, settings ↔ avatar, core ↔ ext/core/git | moves are risky; module boundaries are only nominal |
 
 Step 9 is done, as layers rather than folders. A top-level `packages/` cannot be: the installed plugin is the
-`plugin/` folder alone and the engine loads only the mod's own files, and `ext/sdk.ts` is already a contract
+`hexa-claude-mod/` folder alone and the engine loads only the mod's own files, and `ext/sdk.ts` is already a contract
 extensions import where it is. So the shared layer is named in `scripts/check-layers.py` and checked (35 modules reach
 no `$`, `claude-code`, `engine/` or `.tsx`); the pure parts that sat in mixed modules moved to leaves (`text.ts`;
 `names.ts`: what a text names and how it is gathered, `take` and `pin`, which the live intake, the read-back and app/

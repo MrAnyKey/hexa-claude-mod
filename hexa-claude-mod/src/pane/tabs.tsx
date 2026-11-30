@@ -57,7 +57,9 @@ export function tabStrip(cx: Cx, active: string) {
     const lineH = UNDER_GAP + 2
     return (
       <Box key={`tab-${t.id}`} flexShrink={0} flexDirection="column" alignItems="center">
-        <Box key={`tab-${t.id}-r-${active}`} flexDirection="row" alignItems="center">
+        {/* The dot one cell after the label: the desktop drops a Button label's trailing spaces, so without the gap it
+            sat on the count ("Work 7●"). */}
+        <Box key={`tab-${t.id}-r-${active}`} flexDirection="row" alignItems="center" columnGap={m.dot && !on ? 1 : 0}>
           <Button key={`tab-${t.id}-b`} plain dimColor={!on} hover={LOOK.noChip} onPress={cx.act.tab(t.id)}>
             {label}
           </Button>

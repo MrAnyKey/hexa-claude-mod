@@ -11,7 +11,7 @@ flowchart TB
 
 ## Settings, per account
 
-`userConfig` (in `plugin/.claude-plugin/plugin.json`) is shared by every Claude that reads the same config folder. Two
+`userConfig` (in `hexa-claude-mod/.claude-plugin/plugin.json`) is shared by every Claude that reads the same config folder. Two
 accounts on one machine (a personal one and a company one in the desktop app) would share it, so the Settings card and
 `/hexa on|off` write over it per account: `$.store` key `settings:account:<org>`. `loadOpts` layers them.
 

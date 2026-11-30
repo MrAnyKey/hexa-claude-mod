@@ -42,7 +42,7 @@ export function setDemo($: any, on: boolean, quiet = false, from = 1, hold = fal
 
 // Everything the pane draws from, in place of the session's own (the World's fields, world/read.ts); risks, tokens,
 // extensions' data and the switches only where a scenario shows them, and `open`: the folds it opens over the person's.
-type DemoWorld = Pick<World, 'focus' | 'plan' | 'made' | 'targets' | 'snaps' | 'commit' | 'links' | 'tickets' | 'ticketOrder' | 'access' | 'aws' | 'used' | 'mood' | 'speak' | 'update'>
+type DemoWorld = Pick<World, 'focus' | 'plan' | 'made' | 'targets' | 'snaps' | 'commit' | 'links' | 'tickets' | 'ticketOrder' | 'access' | 'aws' | 'used' | 'mood' | 'speak' | 'update' | 'updating' | 'updateStep' | 'channel'>
   & Partial<Pick<World, 'risks' | 'tokens' | 'items' | 'settings'>>
   & { cost: SpCost; open: Record<string, boolean> }
 
@@ -201,7 +201,7 @@ function build(now: number, t: number): { tour: DemoScene[]; moods: DemoScene[] 
   ]
   const base: DemoWorld = {
     focus: waf, plan: steps(PLAN_WAF, 0), cost: cost(0), made: [], targets: [], snaps: {}, commit: null, links: [], tickets: {}, ticketOrder: [],
-    access: [], aws: [], used: {}, open: {}, mood: { state: 'thinking', at: since(2_000) }, speak: null, update: '',
+    access: [], aws: [], used: {}, open: {}, mood: { state: 'thinking', at: since(2_000) }, speak: null, update: '', updating: false, updateStep: '', channel: 'stable',
   }
   const w = (over: Partial<DemoWorld>): DemoWorld => ({ ...base, ...over })
   const mood = (state: string, tool?: string) => ({ state, at: since(2_000), ...(tool ? { tool } : {}) })
@@ -264,6 +264,8 @@ function build(now: number, t: number): { tour: DemoScene[]; moods: DemoScene[] 
   const force: SpRisk = { level: 'red', label: 'force push', detail: 'git push --force origin ops-123-waf', at: riskAt(1_000), prod: true }
   const merge: SpRisk = { level: 'amber', label: 'merge request', detail: 'glab mr merge 12 -R acme/api-gateway', at: riskAt(1_000), prod: true }
   const destroy: SpRisk = { level: 'red', label: 'terraform destroy · prod', detail: 'terraform destroy -target=aws_wafv2_web_acl.legacy -var-file=demo-prod.tfvars', at: riskAt(1_000) }
+  // What she says as a risky step starts, as register.tsx has her say it: the step, its command, in its colour.
+  const warn = (r: SpRisk) => ({ ...say(r.level === 'red' ? `careful — ${r.label}` : `heads up — ${r.label}`, r.detail, r.level === 'red' ? 'red' : 'amber'), at: r.at })
   const merged = (states: string[]): MrSnapshot => apiMr(jobs(API, STAGES, green), {
     state: 'merged', mergedAt: since(2 * MIN), updatedAt: since(2 * MIN), post: deploy(API, '9e41d07', 4861, states, since(20_000)),
   })
@@ -297,14 +299,14 @@ function build(now: number, t: number): { tour: DemoScene[]; moods: DemoScene[] 
       ag: [agent(1, 'running', now), agent(2, 'running', now)], kids: [kid(0, 'working', now)],
     }),
     sc('prod, can write', {
-      plan: steps(PLAN_WAF, 4), cost: cost(8), made, aws: prodWrite, mood: mood('working-terminal', 'AWS'), risks: fresh ? [force, apply] : [apply], speak: say('running on prod', 'demo-prod · Admin · terraform apply', 'red'),
+      plan: steps(PLAN_WAF, 4), cost: cost(8), made, aws: prodWrite, mood: mood('working-terminal', 'AWS'), risks: fresh ? [force, apply] : [apply], speak: fresh ? warn(force) : say('running on prod', 'demo-prod · Admin · terraform apply', 'red'),
       targets: [API], snaps: { [keyOf(API)]: apiMr(jobs(API, STAGES, green), { mergeStatus: 'mergeable', approvals: { required: 2, left: 0, by: ['reviewer', 'lead'] }, atlantis: { status: 'applied', add: 3, change: 1, destroy: 0, risk: 'Low', note: '' } }) },
     }, { live: true }),
     sc('merged, the deploy runs', {
-      plan: steps(PLAN_WAF, 5), cost: cost(9), made, aws: prodRead, mood: mood('reading', 'AWS'), risks: [...(fresh ? [merge] : []), { ...force, at: since(3 * MIN) }, apply], speak: say('reading prod', 'demo-prod · ReadOnly · aws wafv2 get-web-acl', 'amber'), targets: [API], snaps: { [keyOf(API)]: merged(['success', 'running', 'created']) },
+      plan: steps(PLAN_WAF, 5), cost: cost(9), made, aws: prodRead, mood: mood('reading', 'AWS'), risks: [...(fresh ? [merge] : []), { ...force, at: since(3 * MIN) }, apply], speak: fresh ? warn(merge) : say('reading prod', 'demo-prod · ReadOnly · aws wafv2 get-web-acl', 'amber'), targets: [API], snaps: { [keyOf(API)]: merged(['success', 'running', 'created']) },
     }, { live: true }),
     sc('the deploy passed, prod lapsed', {
-      plan: steps(PLAN_WAF, 6), cost: cost(10), made, aws: prodLapsed, mood: mood('success', 'GitLab'), risks: [...(fresh ? [destroy] : []), { ...merge, at: since(4 * MIN) }, { ...force, at: since(7 * MIN) }], speak: say('main pipeline passed', 'api-gateway !12', 'green'), targets: [API], snaps: { [keyOf(API)]: merged(['success', 'success', 'success']) }, open: { 'mr-closed': true },
+      plan: steps(PLAN_WAF, 6), cost: cost(10), made, aws: prodLapsed, mood: mood('success', 'GitLab'), risks: [...(fresh ? [destroy] : []), { ...merge, at: since(4 * MIN) }, { ...force, at: since(7 * MIN) }], speak: fresh ? warn(destroy) : say('main pipeline passed', 'api-gateway !12', 'green'), targets: [API], snaps: { [keyOf(API)]: merged(['success', 'success', 'success']) }, open: { 'mr-closed': true },
     }, { live: true }),
     sc('Jira, Slack and links', { plan: steps(PLAN_WAF, 6), cost: cost(11), made, mood: mood('reading', 'Jira'), tickets, ticketOrder: Object.keys(tickets), links, open: { 'jira-done': true } }),
     sc('what the session is connected to', {
@@ -338,7 +340,7 @@ function build(now: number, t: number): { tour: DemoScene[]; moods: DemoScene[] 
     // Added after the first loop was storyboarded: numbers 1-17 stay as they are.
     sc('an empty pane', { focus: { title: 'Add a WAF to the API', prompt: '', at: 0 }, plan: [], cost: { ...cost(0), usd: 0.02 }, mood: mood('idle') }, { hint: true }),
     sc('Settings, Anime extras on', {
-      focus: clip, plan: steps(PLAN_CLIP, 2), cost: cost(16), mood: mood('listening'), open: { 'card-set': true }, settings: switches(t >= 3_000),
+      focus: clip, plan: steps(PLAN_CLIP, 2), cost: cost(16), mood: mood('listening'), open: { 'card-set': true }, settings: switches(t >= 3_000), channel: t >= 6_000 ? 'dev' : 'stable',
       speak: t >= 3_500 ? say("hi, I'm Hexa", 'I keep an eye on this session with you', 'gold') : null,
     }, { live: true, tab: 'more' }),
     sc('agents and sessions at work', { plan: steps(PLAN_WAF, 3), cost: cost(7), made, mood: mood('delegating') }, {
@@ -384,6 +386,13 @@ function build(now: number, t: number): { tour: DemoScene[]; moods: DemoScene[] 
         open: { 'mr-closed': true, 'jira-done': true, 'card-st': true, 'card-set': true, [`mrjobs-${keyOf(TLS)}`]: true },
       }),
     },
+    // The green offer pressed: installing, then installed with /reload-plugins in the prompt box; her words as
+    // one line under the tiles with Anime extras off, a press copying the command they name.
+    sc('an update, press by press', {
+      focus: clip, plan: steps(PLAN_CLIP, 3), cost: cost(17), mood: mood('success'), settings: switches(false), update: nextVersion(VERSION),
+      updating: t >= 2_500 && t < 5_000, updateStep: t >= 5_000 ? 'installed' : '',
+      speak: t >= 5_000 ? { ...say(`Hexa ${nextVersion(VERSION)} installed`, 'press Enter to reload · a press copies /reload-plugins', 'green'), at: since(t - 5_000), copy: '/reload-plugins' } : null,
+    }, { tab: 'usage' }),
   ]
 
   // ---------- the avatar gallery: one variant every 3 s, Anime extras on whatever the account has

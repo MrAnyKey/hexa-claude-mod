@@ -8,7 +8,7 @@ export function settingsCard(cx: Cx) {
   const O = cx.world.settings
   // /hexa demo: the scenario's switches (in the World), and presses that change nothing (demo.ts).
   const demoPress = () => cx.act.toast('Demo: nothing is changed')
-  const ch = cx.live.channel || (cx.demo ? 'stable' : '')
+  const ch = cx.world.channel
   const asking = Date.now() - cx.live.closeAskAt < 5000
   // What each switch does: an ⓘ by its label shows it on hover (no grey line under every row), as the Usage
   // tab's tips do: a card opening upward over what is above, in the pane's raised fill.
@@ -75,7 +75,7 @@ export function settingsCard(cx: Cx) {
         ...SRow('set-band', 'Progress band', Toggle('set-band-t', O.progressBand, () => cx.act.setOpt('progressBand', !OPT.progressBand))),
       ...SRow('set-button', 'Hexa button above the prompt', Toggle('set-button-t', O.paneButton, () => cx.act.setOpt('paneButton', !OPT.paneButton))),
         // The release channel: Stable | Dev as the switches are drawn; a folder-loaded Hexa has none to switch, and
-        // the demo draws Stable as an installed copy would (a press there only toasts).
+        // the demo draws the scenario's (a press there only toasts).
         ...SRow(
           'set-channel',
           'Channel',
