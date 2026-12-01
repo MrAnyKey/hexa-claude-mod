@@ -10,6 +10,7 @@ import { hotCount, hotRisk } from '../warn/risk'
 import { demoQuiet } from '../world/demo'
 import { BOX, LOOK } from './ui'
 import { withBadge } from './badge'
+import { tileReset } from '../shared/band'
 import { glyphOf } from './glyphs'
 
 const FONT = "'Segoe UI',-apple-system,system-ui,sans-serif"
@@ -145,10 +146,8 @@ export function nowCard(cx: Cx) {
       // The weekly Fable limit shows only once it runs low (the warning level).
       if (l.kind === 'seven_day_fable' && l.pct < FABLE_SHOWN_AT) continue
       const reset = l.resetsAt ? new Date(l.resetsAt) : null
-      // The terminal's tiles are a few cells wide: the day alone says a reset is days away.
-      const day = reset ? `${reset.toLocaleDateString('en-GB', { weekday: 'short' })} ${hm(reset.getTime())}` : ''
-      // the day too when it is not today, as the band says it
-      const sub = reset ? (reset.toDateString() === new Date().toDateString() ? `resets ${hm(reset.getTime())}` : cx.term ? day : `resets ${day}`) : ''
+      // the day too when it is not today, as the band says it (desktop and terminal alike)
+      const sub = tileReset(l.resetsAt, Date.now(), cx.term)
       tiles.push(Tile(`now-tile-${l.kind}`, LIMIT_NAME[l.kind] ?? l.kind.replace(/_/g, ' '), `${Math.round(l.pct)}% used`, sub, l.pct >= 90 ? 'error' : l.pct >= 70 ? 'warning' : undefined))
     }
     // Enterprise spend or extra usage: the month's spend against the org's limit

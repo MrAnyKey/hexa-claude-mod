@@ -43,7 +43,10 @@ export function withBadge(grid: { columns: number; rows: number; cells: string }
   if (hit) return hit
   const bytes = decode(grid.cells)
   const view = new DataView(bytes.buffer)
-  const chars = [...` ${tag} `].slice(0, grid.columns - 1)
+  // a name too long for the picture's width is cut at its end with an ellipsis; the icon before it stays
+  const room = grid.columns - 1
+  const all = [...` ${tag} `]
+  const chars = all.length <= room ? all : room >= 3 ? [...all.slice(0, room - 2), '…', ' '] : all.slice(0, Math.max(0, room))
   const fg = color && /^#[0-9a-f]{6}$/i.test(color) ? parseInt(color.slice(1), 16) : DEFAULT_FG
   const start = grid.columns - 1 - chars.length
   chars.forEach((ch, i) => {

@@ -4,7 +4,7 @@ import { OPT } from '../shared/opts'
 import { AVATAR } from '../account/settings'
 import { traceLine } from './memo'
 import { run } from '../engine/io'
-import { isWebAddress, openArgs } from '../shared/urls'
+import { isWebAddress, isWindows, openArgs } from '../shared/urls'
 import { askReload } from '../config/update'
 
 // What a press in the pane does, where it needs `$`: function declarations the render's own closures call (cx.act in
@@ -94,7 +94,9 @@ export async function openSession($: any, local: string, title: string) {
 // the opener as one argument with no shell (`rundll32` on Windows: `start` would read an `&` as a new command).
 export async function openUrl($: any, url: string) {
   if (!isWebAddress(url)) return toast($, 'Not a web address')
-  const tries = openArgs(url, /^[A-Za-z]:[\\/]/.test(String($.plugin.root ?? '')))
+  // Windows by its own variable (a UNC or /c/... plugin path hides the drive letter), or by a drive-letter path
+  const os = String((await Promise.resolve().then(() => $.env.get('OS')).catch(() => '')) || '')
+  const tries = openArgs(url, isWindows(os, String($.plugin.root ?? '')))
   for (const argv of tries) {
     const r = await run($, argv, 10_000).catch((err: unknown) => ({ exitCode: -1, stderr: String((err as Error)?.message ?? err) }))
     if (r.exitCode === 0) return

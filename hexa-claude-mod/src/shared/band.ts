@@ -77,6 +77,13 @@ export function capRows<T>(rows: T[], cap = DETAIL_ROWS): { rows: T[]; more: num
   return rows.length <= cap ? { rows, more: 0 } : { rows: rows.slice(rows.length - cap), more: rows.length - cap }
 }
 
+// A limit tile's second line in the Now card: as the band says it ("resets 15:00" today, "resets Sun 15:00" on another
+// day); the terminal's tiles are a few cells wide, so there a day goes without "resets".
+export function tileReset(iso: string | undefined, now: number, term: boolean): string {
+  const s = resetText(iso, now)
+  return term && /^resets \S+ /.test(s) ? s.slice('resets '.length) : s
+}
+
 // When a limit resets, for the band: the time, and the day before it when that is not today (a weekly limit resets
 // days away, and "resets 15:00" read as today).
 export function resetText(iso: string | undefined, now: number): string {
