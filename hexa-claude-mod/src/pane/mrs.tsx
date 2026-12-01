@@ -2,7 +2,7 @@ import { forgeById } from '../ext/core/git/forges'
 import { freshness, mrDue } from '../shared/view'
 import { ACTIVE } from '../shared/constants'
 import { forgeOf, keyOf, prUrl, refOf } from '../ext/core/git/refs'
-import { REPO_ICON, ago, clip, ruleSvg, ruleW } from '../ui/draw'
+import { REPO_ICON, ago, clip, ruleSvg } from '../ui/draw'
 import { MR_BUCKETS, mrBucket } from '../shared/view'
 import type { Cx } from './context'
 import { MR_ICON, PLAN_ICON } from './icons'
@@ -11,7 +11,7 @@ import { BOX, LOOK } from './ui'
 const repoOf = (t: { project: string }) => t.project.split('/').pop() ?? t.project
 
 export function mrsCard(cx: Cx) {
-  const { Box, Text, Button, Link, Svg, list, snaps, workKeys, innerCols, isOpen, flip, S, Pill, IconPill, Dot, Mark, Col, Flex, T, Age, StatusCircle, stagesOf, PipeSummary, JobRow, Row, Folded, Card, Header, blocks } = cx
+  const { Box, Text, Button, Link, Svg, list, snaps, workKeys, innerCols, isOpen, flip, S, Wide, Pill, IconPill, Dot, Mark, Col, Flex, T, Age, StatusCircle, stagesOf, PipeSummary, JobRow, Row, Folded, Card, Header, blocks } = cx
   const GROUP_DOT: Record<string, string> = { fix: '#ef6a5f', pipeline: '#4fc1c9', atlantis: '#a985f0', approval: '#e5a54b', ready: '#62c073', open: '#8a8a8a' }
   const GROUP_LABEL: Record<string, string> = { fix: 'Needs fixing', pipeline: 'Running', atlantis: 'Waiting for Atlantis apply', approval: 'Waiting for approval', ready: 'Ready to merge', open: 'Open' }
   const groups = MR_BUCKETS.map(b => ({ ...b, items: list.filter(t => mrBucket(snaps[keyOf(t)]) === b.id) })).filter(b => b.items.length)
@@ -44,7 +44,7 @@ export function mrsCard(cx: Cx) {
       else if (Svg)
         rows.push(
           <Box key={`hr-${k}`} paddingX={1} width="100%">
-            {S(`hr-${k}-s`, ruleSvg(ruleW(innerCols)), ruleW(innerCols), 8, 'divider')}
+            {Wide(`hr-${k}-s`, ruleSvg(), 8, 'divider')}
           </Box>,
         )
       const sn = snaps[k]

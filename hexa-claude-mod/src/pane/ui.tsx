@@ -1,7 +1,8 @@
 import { LOGOS } from '../ui/draw'
 import { dotSrc, iconPillSrc, pillSrc, statusCircleSrc } from './icons'
 
-// The pane's element helpers on the 7.5px × 20px grid, built from the surface's resolved elements. Pure: what is
+// The pane's element helpers on its cell grid (20 px rows; a cell is 7.5 px wide on Windows and wider on macOS, so
+// nothing is sized in pixels from cells), built from the surface's resolved elements. Pure: what is
 // open comes in through `fold` (the folds read, each fold's default, and the press that flips one).
 type Folds = { defaults: Record<string, boolean>; isOpen: (id: string, dflt?: boolean) => boolean; flip: (id: string) => () => unknown }
 
@@ -22,6 +23,8 @@ export const LOOK = {
   gap: 1,
   card: { border: '#303030' },
   inset: '#212121',
+  // The pane's own background, behind every card.
+  pane: '#191919',
   raised: '#343434',
   hover: 'rgba(127,127,127,0.12)',
   group: '#212121',
@@ -60,6 +63,17 @@ export function paneUi(resolved: any, fold: Folds) {
   const { defaults, isOpen, flip } = fold
 
   const S = (key: string, source: string, w: number, ht: number, alt: string) => (Svg ? <Svg key={key} source={source} alt={alt} width={w} height={ht} /> : null)
+  // A picture as wide as its row, its SVG stretched (preserveAspectRatio="none"), as the Now card's progress bar: a
+  // width in pixels would be cells x 7.5, and a cell is wider on some desktops, leaving the picture short of the card.
+  // Its source is a `wideSvg` (ui/draw.ts).
+  const Wide = (key: string, source: string, ht: number, alt: string) =>
+    Svg ? (
+      <Box key={key} flexDirection="row" width="100%">
+        <Box key={`${key}-f`} {...BOX.fill}>
+          <Svg key={`${key}-p`} source={source} alt={alt} height={ht} />
+        </Box>
+      </Box>
+    ) : null
   const Pill = (key: string, text: string, tone: string) => {
     const p = pillSrc(text, tone)
     return S(key, p.src, p.w, 16, text)
@@ -191,5 +205,5 @@ export function paneUi(resolved: any, fold: Folds) {
     )
   }
 
-  return { S, Pill, IconPill, Dot, Mark, StatusCircle, ItemEnd, Item, Tile, Cell, Col, Flex, T, Age, plain, Row, Fold, Folded, TitleToggle, Card, Header }
+  return { S, Wide, Pill, IconPill, Dot, Mark, StatusCircle, ItemEnd, Item, Tile, Cell, Col, Flex, T, Age, plain, Row, Fold, Folded, TitleToggle, Card, Header }
 }

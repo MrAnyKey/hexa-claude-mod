@@ -1,6 +1,6 @@
 import type { SpApp, SpFrom, SpJob } from '../../types'
 import { base, leftMs } from '../ext/core/creative/renders'
-import { ago, ruleSvg, ruleW } from '../ui/draw'
+import { ago, ruleSvg } from '../ui/draw'
 import type { Cx } from './context'
 import { ic } from './icons'
 import { BOX } from './ui'
@@ -23,7 +23,7 @@ export const CHILD_GLYPH =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16"><g fill="none" stroke="#8a8a8a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5v5.5a2 2 0 0 0 2 2h2.5"/><rect x="8.5" y="7" width="5.5" height="6" rx="1.5"/></g></svg>'
 
 export function creativeCard(cx: Cx) {
-  const { cr: c, Box, Svg, Progress, Mark, S, Col, Flex, T, Age, Row, Card, Header, innerCols, blocks } = cx
+  const { cr: c, Box, Svg, Progress, Mark, S, Wide, Col, Flex, T, Age, Row, Card, Header, innerCols, blocks } = cx
   const apps = (c.apps ?? []).filter(a => a.file || a.scene || a.project || a.timeline)
   if (!apps.length && !c.jobs.length) return
   // A clapperboard, in the grey of the other card titles' marks.
@@ -73,7 +73,7 @@ export function creativeCard(cx: Cx) {
     if (rows.length && Svg)
       rows.push(
         <Box key={`cs${g}-rule`} {...BOX.section}>
-          {S(`cs${g}-rule-s`, ruleSvg(ruleW(innerCols)), ruleW(innerCols), 8, 'divider')}
+          {Wide(`cs${g}-rule-s`, ruleSvg(), 8, 'divider')}
         </Box>,
       )
     rows.push(
