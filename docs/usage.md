@@ -59,7 +59,7 @@ ids.
 | $/h | Claude's cost | cost ÷ hours since the session started |
 | Cache hit | session transcript | cache read ÷ (fresh + cache written + cache read) |
 | Context | `$.session.usage().context` | last reply's input ÷ the window |
-| Cost per hour chart | both transcripts | $ of the replies in each 10 minutes × 6, last 3 h |
+| Cost per hour chart | both transcripts | $ of the replies in each 10 minutes × 6, over the 3 h up to now, or, once the session has spent nothing for 20–30 minutes, up to its last ten minutes with spend ("idle since HH:MM", with the day when it was before today) |
 | Where the money went | both transcripts | one row per thread: the session and each subagent |
 | By model | both transcripts | the same, grouped by model family |
 | Sessions it started | each child's transcript and its subagents' | Σ reply $ |

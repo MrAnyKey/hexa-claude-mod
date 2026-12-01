@@ -1,7 +1,7 @@
 import { FIRST, INTRO_MS, LOADED_AT, PET, SLEEP_MS, introSvg, sistersSvg } from '../ui/avatar'
 import type { SisterOf } from '../ui/avatar'
 import { SPEAK_MS } from '../shared/constants'
-import { LOGOS, V7_SPEECH, V7_SPIN, ago, clip, dur, esc, hm } from '../ui/draw'
+import { LOGOS, V7_SPEECH, V7_SPIN, WIDE_VW, ago, clip, dur, esc, hm, wideSvg } from '../ui/draw'
 import type { Cx } from './context'
 import { PROD_IDLE_MS, kubeLately, splitProfile } from '../warn/prod'
 import { AVATAR } from '../account/settings'
@@ -237,8 +237,8 @@ export function nowCard(cx: Cx) {
     nowRows.push(Row('now-say', [said('now-say', `${saying.text}${saying.sub ? ` · ${saying.sub}` : ''}`, tone, act)], { hover: false }))
   }
   if (pl.length && Svg && !freshAsk) {
-    const pct = Math.round((doneN / pl.length) * 1000)
-    const bar = `<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="8" viewBox="0 0 1000 8" preserveAspectRatio="none"><rect x="0" y="2" width="1000" height="4" rx="2" fill="#303030"/><rect x="0" y="2" width="${pct}" height="4" rx="2" fill="${cur ? '#d97757' : doneN === pl.length ? '#62c073' : '#8a8a8a'}"/></svg>`
+    const pct = Math.round((doneN / pl.length) * WIDE_VW)
+    const bar = wideSvg(8, `<rect x="0" y="2" width="${WIDE_VW}" height="4" fill="#303030"/><rect x="0" y="2" width="${pct}" height="4" fill="${cur ? '#d97757' : doneN === pl.length ? '#62c073' : '#8a8a8a'}"/>`)
     nowRows.push(
       Row('now-bar', [
         <Box key="now-bar-b" {...BOX.fill}>

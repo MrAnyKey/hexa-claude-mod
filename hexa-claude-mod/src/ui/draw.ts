@@ -38,8 +38,15 @@ export const REPO_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="14" hei
 // The 1 px rule between rows of a group (merge requests, a child session's items).
 // A thin rule across a card, `w` px wide: 8 px high with a 1 px line in its middle. Draw it with an alt: the desktop does
 // not draw a picture whose alt is empty (the rules between groups were not there at all).
-// A divider, stretched to its row (drawn with the pane's `Wide`): sized in cells, so it spans the card on every desktop.
-export const ruleSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="8" viewBox="0 0 1000 8" preserveAspectRatio="none"><rect y="3.5" width="1000" height="1" fill="#3a3a3a"/></svg>`
+// A picture that stretches to its row (drawn with the pane's `Wide`, or a fill box): its own width is WIDE_VW units,
+// stretched with `preserveAspectRatio="none"`, so it spans the card whatever a cell measures on the desktop; the `width`
+// attribute is a placeholder the row shrinks. Height in px; a stroke that must keep its weight says
+// `vector-effect="non-scaling-stroke"`, and nothing in it is rounded or lettered (a stretch would squash it).
+export const WIDE_VW = 1000
+export const wideSvg = (h: number, body: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDE_VW * 2}" height="${h}" viewBox="0 0 ${WIDE_VW} ${h}" preserveAspectRatio="none">${body}</svg>`
+// A divider across a card.
+export const ruleSvg = () => wideSvg(8, `<rect y="3.5" width="${WIDE_VW}" height="1" fill="#3a3a3a"/>`)
 
 // "Ada L." for "Ada Lovelace": a person's name where a row has little room.
 export const shortName = (n: string) => `${n.split(/\s+/)[0]}${n.includes(' ') ? ` ${(n.split(/\s+/)[1] ?? '').slice(0, 1)}.` : ''}`

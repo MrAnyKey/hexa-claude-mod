@@ -27,7 +27,7 @@ The engine enforces rules that shape the whole code base:
 | `$` may be passed only into function declarations named at the call | No tables of functions that take `$`: the poller's `run` is a `switch` over its tasks; what reads outside takes a Reader instead, which may sit in a table (a forge's `provider`, an extension's `status`) |
 | An atom is read or written only in the file that declares it | Atoms live with `readX`/`updateX` accessors (most in `engine/state.ts`) |
 | A mod runs only its own files, imported statically | No dynamic `import()`, no `eval`: custom extensions are copied in (see [Extensions](extensions.md)) |
-| The pane is a grid of 7.5 × 20 px cells | Spacing in whole cells, no borders where cells must line up, one shared look (`LOOK`, `BOX` in `pane/ui.tsx`) |
+| The pane is a grid of cells 20 px high; a cell is 7.5 px wide on Windows and wider on macOS | Spacing in whole cells, no borders where cells must line up, one shared look (`LOOK`, `BOX` in `pane/ui.tsx`); nothing sized in pixels from cells: a picture that spans a card stretches (`wideSvg`, `Wide`) and its text is the pane's own, placed in cells |
 
 ## Layers
 

@@ -35,7 +35,6 @@ function tabMarks(cx: Cx): Record<string, Mark> {
 // underline as wide as that, the open one's green. A Button holds text only, so the label carries the air itself.
 // Under the pointer only the label lights (dim at rest). Keys stay put (a remount under the pointer leaves its hover
 // stuck). Narrow panes drop the counts.
-const PANE_BG = '#191919'
 const NBSP = ' '
 const OPEN = '#62c073'
 // Measured on the desktop: about 6.8 px a character at the button's font. The mock-up's underline sits 7.5 px under
@@ -68,7 +67,7 @@ export function tabStrip(cx: Cx, active: string) {
         {Svg ? (
           <Svg
             key={`tab-${t.id}-u`}
-            source={`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${lineH}" viewBox="0 0 ${w} ${lineH}"><rect y="${UNDER_GAP}" width="${w}" height="2" rx="1" fill="${on ? OPEN : PANE_BG}"/></svg>`}
+            source={`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${lineH}" viewBox="0 0 ${w} ${lineH}"><rect y="${UNDER_GAP}" width="${w}" height="2" rx="1" fill="${on ? OPEN : LOOK.pane}"/></svg>`}
             alt={on ? `${t.label} tab, open` : `${t.label} tab`}
             width={w}
             height={lineH}
