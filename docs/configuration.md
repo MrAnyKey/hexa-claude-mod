@@ -52,7 +52,7 @@ two seconds of a change; a broken file keeps the last good layout and says why i
   "tabs": [
     { "label": "Work", "cards": ["agents", "pipeline", "creative", "mrs", "jira", "slack"] },
     { "label": "Usage", "cards": ["usage"] },
-    { "label": "More", "cards": ["links", "status", "settings"] }
+    { "label": "More", "cards": ["links", "status", "feedback", "settings"] }
   ]
 }
 ```
@@ -68,6 +68,7 @@ two seconds of a change; a broken file keeps the last good layout and says why i
 | `usage` | cost, cache, tokens |
 | `links` | links |
 | `status` | connectors and CLI logins |
+| `feedback` | report a bug or request a feature: Hexa's site, its form filled in with your setup |
 | `settings` | Settings |
 
 A card in no tab is hidden; Settings always stays reachable (it is added to the last tab when left out). A tab you are

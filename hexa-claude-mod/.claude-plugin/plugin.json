@@ -1,6 +1,6 @@
 {
   "name": "hexa",
-  "version": "0.22.0-dev.5",
+  "version": "0.22.0-dev.6",
   "description": "A pane beside the Claude Code chat with everything your session touches: plan and progress, usage (Enterprise spend included), current pipeline and jobs, GitLab MRs with approvals, threads and Atlantis, Jira, links, connectors, a prod-role warning. Read-only. Optional anime avatar.",
   "types": "./types/index.d.ts",
   "engines": { "claude-code": ">=2.1.330" },

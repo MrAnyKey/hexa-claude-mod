@@ -216,6 +216,8 @@ export type SpLive = {
   updateStep?: string
   // The release channel this copy is on: 'stable', 'dev', or '' when loaded from a folder.
   channel?: string
+  // The OS and Claude Code's version, read once a load, for a report's form (shared/report.ts).
+  system?: { os: string; cc: string }
 }
 export type SpKid = { id: string; title: string; local?: string; state: 'working' | 'waiting' | 'idle'; tool?: string; kind?: string; toolAt?: number; report?: string; at?: number; usage?: SpTokens; subsUsd?: number; plan?: { done: number; total: number }; prompt?: number }
 // A subagent of this session: what the engine lists for it, the tool it is on, and when it ended.

@@ -18,7 +18,7 @@ export const DEFAULT_LAYOUT: SpLayout = {
   tabs: [
     { id: 'work', label: 'Work', cards: ['agents', 'pipeline', 'creative', 'mrs', 'jira', 'slack'] },
     { id: 'usage', label: 'Usage', cards: ['usage'] },
-    { id: 'more', label: 'More', cards: ['links', 'status', 'settings'] },
+    { id: 'more', label: 'More', cards: ['links', 'status', 'feedback', 'settings'] },
   ],
 }
 

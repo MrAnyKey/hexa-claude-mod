@@ -111,7 +111,7 @@ export async function paneContext($: any, e: any, read?: World) {
   }
   const blocks: any[][] = []
   return {
-    world, act, canView, cr, ag, kids, risks, tokens, subsAll, layout, live, demo, Box, Text, Button, Link, Progress, Svg, list, snaps, work, workKeys, lnk, tix, order, acc, aws, u, c, pl, md, fc, prod, innerCols, fit, defaults, isOpen, flip,
+    world, act, canView, surface: e?.surface as string | undefined, bodyCols: Number((e?.props as any)?.bodyColumns ?? 0), cr, ag, kids, risks, tokens, subsAll, layout, live, demo, Box, Text, Button, Link, Progress, Svg, list, snaps, work, workKeys, lnk, tix, order, acc, aws, u, c, pl, md, fc, prod, innerCols, fit, defaults, isOpen, flip,
     ...ui,
     stagesOf, PipeSummary, StatusRow, JobRow, blocks,
   }

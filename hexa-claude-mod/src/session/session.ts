@@ -3,7 +3,7 @@ import { showPet } from '../ui/avatar'
 import { cacheGet, cachePrune } from '../account/cache'
 import { PANE_NATIVE, TICK_MS, TITLE } from '../shared/constants'
 import { readAccess, readLinks, readLive, updateAccess, updateFocus, updatePlan, updateRecaps, updateLive } from '../engine/state'
-import { loadVersion } from '../engine/version'
+import { loadSystem, loadVersion } from '../engine/version'
 import { setPricing } from '../shared/usage-sum'
 import { registerTrack, rescanTranscript } from './intake'
 import { enrichSlack } from '../ext/core/chats/slack/threads'
@@ -79,6 +79,8 @@ export async function startPane($: any) {
   const was = await readLive($)
   const reopen = !was.version || was.paneOpen
   await loadVersion($)
+  // For a report's form: in the background, the pane draws without it.
+  loadSystem($).catch(() => {})
   // The organisation's own rates, where it sets them (managed settings alone, as Claude Code reads them).
   setPricing(await Promise.resolve().then(() => $.settings.read({ source: 'policy' })).then((s: any) => s?.modelPricing, () => undefined))
   if (OPT.showAvatar) showPet($).catch(() => {})
