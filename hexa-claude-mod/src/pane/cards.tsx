@@ -9,6 +9,7 @@ import { linksCard } from './links'
 import { mrsCard } from './mrs'
 import { pipelineCard } from './pipeline'
 import { settingsCard } from './settings'
+import { feedbackCard } from './feedback'
 import { slackCard } from './slack'
 import { statusCard } from './status'
 import { usageCard } from './usage'
@@ -51,6 +52,7 @@ export const CARDS: Record<CardId, CardSpec> = {
   usage: { draw: usageCard },
   links: { draw: linksCard },
   status: { draw: statusCard },
+  feedback: { draw: feedbackCard },
   settings: { draw: settingsCard },
 }
 

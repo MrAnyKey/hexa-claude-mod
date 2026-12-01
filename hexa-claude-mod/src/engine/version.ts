@@ -1,4 +1,6 @@
 import { updateLive } from './state'
+import { run } from './io'
+import { ccFrom, isWinRoot, osFrom } from '../shared/report'
 import { channelOf, installOf, newerThan, newestInstalled } from '../shared/install'
 export { newerThan } from '../shared/install'
 
@@ -21,6 +23,47 @@ export async function loadVersion($: any) {
   // An update's step belongs to the load that ran it.
   await updateLive($, l => (l.updateStep ? { ...l, updateStep: undefined } : l))
 }
+// The OS and Claude Code's version, for a report's form: read once a load (a few short commands), never in a render.
+// A command that fails or times out (a cold start, a scanner on Windows) is tried again, up to SYSTEM_TRIES in all,
+// SYSTEM_RETRY apart; a value once read is never replaced by a poorer one.
+const SYSTEM_TRIES = 3
+const SYSTEM_RETRY = 15_000
+let systemRead = false
+async function readSystem($: any): Promise<{ os: string; cc: string; whole: boolean }> {
+  const out = async (argv: string[]) => {
+    const r = await run($, argv, 5_000).catch(() => null)
+    return r && r.exitCode === 0 ? String(r.stdout ?? '') : ''
+  }
+  let os: string
+  let osRead: boolean
+  if (isWinRoot(String($.plugin.root ?? ''))) {
+    const ver = await out(['cmd', '/c', 'ver'])
+    os = osFrom(true, { ver })
+    osRead = /\d+\.\d+\.\d+/.test(ver)
+  } else {
+    const sw = await out(['sw_vers', '-productVersion'])
+    os = osFrom(false, sw ? { sw } : { uname: await out(['uname', '-sr']) })
+    osRead = !!os
+  }
+  const cc = ccFrom(await out(['claude', '--version']))
+  return { os, cc, whole: osRead && !!cc }
+}
+export async function loadSystem($: any) {
+  if (systemRead) return
+  systemRead = true
+  for (let i = 0; i < SYSTEM_TRIES; i++) {
+    if (i) await $.clock.sleep(SYSTEM_RETRY)
+    const got = await readSystem($)
+    await updateLive($, l => {
+      // a bare "Windows" (its `ver` failed) does not replace a version read before
+      const os = got.os && (/\d/.test(got.os) || !l.system?.os) ? got.os : l.system?.os ?? ''
+      const cc = got.cc || l.system?.cc || ''
+      return l.system?.os === os && l.system?.cc === cc ? l : { ...l, system: { os, cc } }
+    })
+    if (got.whole) return
+  }
+}
+
 // The read-back's version (work/children.ts): a release (new rules, new prices) reads a transcript again from byte 0;
 // bump READBACK_V for a change that must reach a running version. A Hexa loaded from a folder gives none: it reads all.
 const READBACK_V = 2
