@@ -1,5 +1,5 @@
 import type { SpAgent, SpTokens } from '../../types'
-import { dur, esc, hm, ruleSvg } from '../ui/draw'
+import { dur, hm, ruleSvg } from '../ui/draw'
 import { BUCKET_MS, cacheHit, inputOf } from '../shared/usage-sum'
 import { askable, hintPrompt, hints, suggestionPrompt } from '../shared/advice'
 import type { Hint, HintKind } from '../shared/advice'
@@ -33,7 +33,10 @@ const lowHit = (t?: SpTokens) => !!t && inputOf(t) >= 50_000 && (cacheHit(t) ?? 
 const sq = (color: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 8 8"><rect width="8" height="8" rx="2" fill="${color}"/></svg>`
 const fam = (model?: string) => /claude-([a-z]+)/.exec(model ?? '')?.[1] ?? ''
 
-const stackSvg = (w: number, parts: { v: number; color: string }[]) => {
+// Stretched to its row (the picture's own width is a placeholder): sized in cells, not pixels, so it fills the card on
+// every desktop.
+const stackSvg = (parts: { v: number; color: string }[]) => {
+  const w = 1000
   const total = parts.reduce((a, p) => a + p.v, 0) || 1
   let x = 0
   const rects = parts
@@ -45,7 +48,7 @@ const stackSvg = (w: number, parts: { v: number; color: string }[]) => {
       return r
     })
     .join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="8" viewBox="0 0 ${w} 8">${rects}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="8" viewBox="0 0 ${w} 8" preserveAspectRatio="none">${rects}</svg>`
 }
 
 // The session is idle when it spent nothing in the current ten minutes nor the two before them: its last spend ended
@@ -76,55 +79,49 @@ const INFO = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" vie
 const NBSP = String.fromCharCode(160)
 // A formula's continued line keeps its indent (leading spaces would be dropped).
 const indent = (l: string) => l.replace(/^ +/, m => NBSP.repeat(m.length * 2))
-// The chart with its axes: $/h at the top and half way (dashed lines, labelled at the left), the hours along the
-// bottom up to the window's end ("now", or "idle since" the end of the last spend); a hover band per ten minutes labels
-// that point: when, $ spent, $/h.
-const AXIS = 'font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" fill="#8a8a8a"'
-export const sparkHoverSvg = (w: number, h: number, ys: number[], win: { last: number; idle: boolean }) => {
+// The chart in two layers, both sized in cells so they fill the card whatever a cell measures (7.5 px on one desktop,
+// wider on another): the plot, a picture stretched to its box (the line, its fill and the dashed $/h lines), and its
+// labels, the pane's own text placed in cells over it ($/h at the left above each line, the hours along the bottom, the
+// window's end at the right: "now", or "idle since" the end of the last spend).
+const PLOT_W = 1000 // the plot's own width; it stretches to its box
+const PLOT_TOP = 20 // the peak's line, under the top row's label
+const PLOT_BASE = 80 // the plot's bottom; the hours' row is under it; the half line falls at 50, the third row's middle
+const plotY = (v: number, max: number) => PLOT_BASE - (v / max) * (PLOT_BASE - PLOT_TOP)
+export const chartPlotSvg = (ys: number[]) => {
   const max = Math.max(...ys, 0.01)
   const n = ys.length
-  const top = 18
-  const base = h - 18 // the plot's bottom; the hours sit under it
-  const yOf = (v: number) => base - (v / max) * (base - top)
-  const pts = ys.map((y, i) => [(i / Math.max(1, n - 1)) * w, yOf(y)] as const)
+  const h = CHART_ROWS * 20
+  const pts = ys.map((y, i) => [(i / Math.max(1, n - 1)) * PLOT_W, plotY(y, max)] as const)
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ')
-  const { last, idle } = win
-  const step = w / Math.max(1, n - 1)
-  // $/h: the peak and its half, dashed, the value at the left just above each line.
-  const grid = [max, max / 2]
-    .map(v => {
-      const y = yOf(v).toFixed(1)
-      return `<path d="M0 ${y}H${w}" stroke="#3a3a3a" stroke-dasharray="3 3"/><text class="ax" x="4" y="${(yOf(v) - 4).toFixed(1)}" ${AXIS}>${esc(money(v))}/h</text>`
-    })
-    .join('')
-  // Hours: each whole hour in the window, clear of the right end's label ("now" or "idle since HH:MM").
-  const endText = idle ? `idle since ${hm(last + BUCKET_MS)}` : 'now'
-  // its room: the label's width (about 6.2 px a character at 11 px), the 2 px it sits in from the edge, half an hour
-  // label (16 px) and a gap
-  const endW = Math.round(endText.length * 6.2) + 26
-  const ticks = ys
-    .map((_, i) => {
-      const at = last - (n - 1 - i) * BUCKET_MS
-      const x = pts[i]![0]
-      if (at % 3_600_000 !== 0 || x < 18 || x > w - endW) return ''
-      return `<path d="M${x.toFixed(1)} ${base}v3" stroke="#4a4a4a"/><text x="${x.toFixed(1)}" y="${h - 3}" text-anchor="middle" ${AXIS}>${hm(at)}</text>`
-    })
-    .join('')
-  const nowLabel = `<text x="${w - 2}" y="${h - 3}" text-anchor="end" ${AXIS}>${esc(endText)}</text>`
-  const bands = ys
-    .map((y, i) => {
-      const from = last - (n - 1 - i) * BUCKET_MS
-      const x = Math.max(0, pts[i]![0] - step / 2)
-      const bw = Math.min(w, pts[i]![0] + step / 2) - x
-      const spent = (y * BUCKET_MS) / 3_600_000
-      const label = `${hm(from)}–${hm(from + BUCKET_MS)}${i === n - 1 && !idle ? ' so far' : ''} · spent ${money(spent)} · ${money(y)}/h`
-      const lw = Math.round(label.length * 6.6 + 16)
-      const px = pts[i]![0]
-      const lx = Math.max(2, Math.min(w - lw - 2, px < w / 2 ? px + 6 : px - lw - 6))
-      return `<g class="b"><rect x="${x.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${base}" fill="#ffffff" fill-opacity="0"/><circle cx="${px.toFixed(1)}" cy="${pts[i]![1].toFixed(1)}" r="2.5" fill="#4fc1c9" opacity="0"/><g class="l" opacity="0"><rect x="${lx.toFixed(1)}" y="3" width="${lw}" height="20" rx="4" fill="#2b2b2b" stroke="#444"/><text x="${(lx + 8).toFixed(1)}" y="17" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12" fill="#ececec">${esc(label)}</text></g></g>`
-    })
-    .join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><style>.b:hover>rect{fill-opacity:.06}.b:hover circle{opacity:1}.b:hover .l{opacity:1}.l{pointer-events:none}svg:hover .ax{opacity:0}</style><rect width="${w}" height="${base}" rx="3" fill="${LOOK.inset}"/>${grid}<path d="${line} L${w} ${base} L0 ${base} Z" fill="#4fc1c9" fill-opacity="0.18"/><path d="${line}" fill="none" stroke="#4fc1c9" stroke-width="1.5"/>${ticks}${nowLabel}${bands}</svg>`
+  const ns = 'vector-effect="non-scaling-stroke"'
+  const grid = [max, max / 2].map(v => `<path d="M0 ${plotY(v, max).toFixed(1)}H${PLOT_W}" stroke="#3a3a3a" stroke-dasharray="3 3" ${ns}/>`).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="${h}" viewBox="0 0 ${PLOT_W} ${h}" preserveAspectRatio="none"><rect width="${PLOT_W}" height="${PLOT_BASE}" rx="3" fill="${LOOK.inset}"/>${grid}<path d="${line} L${PLOT_W} ${PLOT_BASE} L0 ${PLOT_BASE} Z" fill="#4fc1c9" fill-opacity="0.18"/><path d="${line}" fill="none" stroke="#4fc1c9" stroke-width="1.5" ${ns}/></svg>`
+}
+
+// The chart's labels in cells over a box `cells` wide: $/h by row (the peak's above its line, the half's on its line, on
+// the plot's colour so the line passes behind it), each whole hour centred under its point (an "HH:MM"
+// takes at most 5 cells), kept inside the box, a cell apart from each other and clear of the end label (at most a cell
+// a character, from the right).
+export function chartAxis(ys: number[], win: { last: number; idle: boolean }, cells: number) {
+  const max = Math.max(...ys, 0.01)
+  const n = ys.length
+  const end = win.idle ? `idle since ${hm(win.last + BUCKET_MS)}` : 'now'
+  const levels = [
+    { row: 0, text: `${money(max)}/h` },
+    { row: 2, text: `${money(max / 2)}/h` },
+  ]
+  const hours: { left: number; text: string }[] = []
+  ys.forEach((_, i) => {
+    const at = win.last - (n - 1 - i) * BUCKET_MS
+    if (at % 3_600_000 !== 0) return
+    const left = Math.round((i / Math.max(1, n - 1)) * cells - 2.5)
+    if (left < 0 || left + 5 + 1 > cells - end.length) return
+    // on a narrow chart two hours may fall closer than a label and a cell: the later one is left out
+    const prev = hours[hours.length - 1]
+    if (prev && left - prev.left < 6) return
+    hours.push({ left, text: hm(at) })
+  })
+  return { levels, hours, end }
 }
 
 // What each figure is and how it is counted: the card hovering its label or ring shows. `short` first, in full
@@ -217,7 +214,7 @@ export function chartBand(ys: number[], i: number, cells: number, last: number, 
 }
 
 export function usageCard(cx: Cx) {
-  const { Box, Text, Button, Svg, c, subsAll: ag, kids, tokens, live, act, Row, Col, Flex, T, Card, Header, S, Pill, ItemEnd, Item, Tile, Folded, innerCols: cols, blocks } = cx
+  const { Box, Text, Button, Svg, c, subsAll: ag, kids, tokens, live, act, Row, Col, Flex, T, Card, Header, S, Wide, Pill, ItemEnd, Item, Tile, Folded, innerCols: cols, blocks } = cx
   // Hovering a figure's label or its ring shows what it is and its formula at once, as a card laid over what is
   // above (nothing moves). Hover only: the label stays plain text (a Button draws its own font and insets it), an
   // Svg cannot be pressed, and a card's own button cannot be reached (the card goes when the pointer leaves the label).
@@ -301,7 +298,6 @@ export function usageCard(cx: Cx) {
       {hint.fix ? <Text key={`${k}-k3`} size="footnote"><Text color="subtle">Fix  </Text><Text mono>{hint.fix.cmd}</Text><Text>{`  ${hint.fix.text}`}</Text></Text> : null}
     </Box>
   )
-  const barW = Math.max(120, Math.round((cols - 2) * 7.5))
   // Claude's own figure (/cost). It counts the engine's current process only; the rows below price every reply.
   const total = c?.usd ?? 0
   // Every reply of the session and its subagents, priced as Claude prices them: the whole session, restarts and all.
@@ -340,17 +336,31 @@ export function usageCard(cx: Cx) {
         </Box>
       )
     })
+  // The chart's width in cells: the card's inner width less the section's gutters, the same for its picture (stretched
+  // to it), its labels and its hover bands.
+  const chartCells = Math.max(8, cols - 2 * LOOK.gutter)
+  const axisLabels = (ys: number[]) => {
+    const ax = chartAxis(ys, win, chartCells)
+    const label = (k: string, text: string) => <Text key={k} size="footnote" color="subtle" wrap="truncate-end">{text}</Text>
+    return [
+      ...ax.levels.map((l, i) => <Box key={`us-sp-y${i}`} position="absolute" top={l.row} left={LOOK.gutter} paddingX={1} backgroundColor={i ? LOOK.inset : undefined}>{label(`us-sp-yt${i}`, l.text)}</Box>),
+      ...ax.hours.map((hr, i) => <Box key={`us-sp-x${i}`} position="absolute" top={CHART_ROWS - 1} left={LOOK.gutter + hr.left}>{label(`us-sp-xt${i}`, hr.text)}</Box>),
+      <Box key="us-sp-end" position="absolute" top={CHART_ROWS - 1} right={LOOK.gutter}>{label('us-sp-endt', ax.end)}</Box>,
+    ]
+  }
   const summary = [
     <Box key="us-tiles" {...BOX.section} flexDirection="row">{tiles}</Box>,
-    series.some(v => v > 0) ? (
+    // the chart is a picture: where the engine gives no Svg element, it is left out whole, its title too
+    series.some(v => v > 0) && Svg ? (
       <Box key="us-sp-w" flexDirection="column" position="relative" width="100%">
         {Row('us-sp-l', [Flex('us-sp-lf', TipLabel('chart', 'Last 3 h · cost per hour', -LOOK.gutter, 'footnote'))], { hover: false, more: true })}
         {/* A plain picture: an interactive one (a frame the desktop draws) pulls the wheel scroll back inside the pane, a
             fixed box around it did not help. The labels on its points are the pane's own: one band per point laid
             over the chart, each revealing its label above the chart on hover, as the Usage tips do. */}
         <Box key="us-sp" {...BOX.section} position="relative" height={CHART_ROWS}>
-          {Svg ? <Svg key="us-sp-s" source={sparkHoverSvg(barW, CHART_ROWS * 20, series, win)} alt="cost per hour, last 3 hours" width={barW} height={CHART_ROWS * 20} /> : null}
-          {chartBands(series, Math.round(barW / 7.5))}
+          {Wide('us-sp-s', chartPlotSvg(series), CHART_ROWS * 20, 'cost per hour, last 3 hours')}
+          {axisLabels(series)}
+          {chartBands(series, chartCells)}
         </Box>
       </Box>
     ) : null,
@@ -372,7 +382,7 @@ export function usageCard(cx: Cx) {
     const acts = found.filter(h => h.kind !== 'away')
     const costly = acts.filter(h => h.usd > 0)
     if (costly.length)
-      rows.push(<Box key="us-a-bar" {...BOX.section} paddingBottom={LOOK.air}>{S('us-a-bar-s', stackSvg(barW, [...costly.map(h => ({ v: h.share, color: HINT[h.kind] })), { v: Math.max(0, 1 - costly.reduce((a, h) => a + h.share, 0)), color: '#2a2a2a' }]), barW, 8, 'what the hints cost')}</Box>)
+      rows.push(<Box key="us-a-bar" {...BOX.section} paddingBottom={LOOK.air}>{Wide('us-a-bar-s', stackSvg([...costly.map(h => ({ v: h.share, color: HINT[h.kind] })), { v: Math.max(0, 1 - costly.reduce((a, h) => a + h.share, 0)), color: '#2a2a2a' }]), 8, 'what the hints cost')}</Box>)
     if (!acts.length && tokens.advice?.replies)
       rows.push(Row('us-a-calm', [Flex('us-a-calm-f', <Text key="us-a-calm-t" size="footnote" wrap="truncate-end"><Text color={GREEN}>✓ Nothing stands out</Text><Text color="subtle">{tokens.reading != null ? ' · still reading the transcripts' : ' · no pattern cost 10% of this session'}</Text></Text>)], { hover: false }))
     found.forEach((hint, n) => {
@@ -403,7 +413,7 @@ export function usageCard(cx: Cx) {
     // they are, then each window folded (the pane is the session's; the account's comes second).
     if (contrib.length) {
       rows.push(
-        <Box key="us-a-rule" {...BOX.section} paddingTop={LOOK.air}>{S('us-a-rule-s', ruleSvg(barW), barW, 8, 'divider')}</Box>,
+        <Box key="us-a-rule" {...BOX.section} paddingTop={LOOK.air}>{Wide('us-a-rule-s', ruleSvg(), 8, 'divider')}</Box>,
         Row('us-a-acct', [Flex('us-a-acct-f', T('us-a-acct-t', cols < 56 ? 'Your account · all sessions' : 'Your account · every session on this machine', { size: 'footnote', color: 'subtle' })), Fig('us-a-acct-r', 11, T('us-a-acct-rt', 'from /usage', { size: 'footnote', color: 'subtle' }))], { hover: false }),
       )
       contrib.forEach((w, wi) => {
@@ -452,7 +462,7 @@ export function usageCard(cx: Cx) {
   const sum = items.reduce((a, i) => a + i.usd, 0)
   if (sum > 0) {
     const biggest = items.find(i => i.key !== 'self')
-    const rows: any[] = [<Box key="us-m-bar" {...BOX.section} paddingBottom={LOOK.air}>{S('us-m-bar-s', stackSvg(barW, items.map((i, n) => ({ v: i.usd, color: BAR[n % BAR.length]! }))), barW, 8, 'shares of the cost')}</Box>]
+    const rows: any[] = [<Box key="us-m-bar" {...BOX.section} paddingBottom={LOOK.air}>{Wide('us-m-bar-s', stackSvg(items.map((i, n) => ({ v: i.usd, color: BAR[n % BAR.length]! }))), 8, 'shares of the cost')}</Box>]
     const SHOWN = 8
     const rest = items.slice(SHOWN)
     items.slice(0, SHOWN).forEach((i, n) => {
@@ -493,7 +503,7 @@ export function usageCard(cx: Cx) {
   const models = Object.entries(byModel).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
   if (models.length) {
     const mSum = models.reduce((a, [, v]) => a + v, 0)
-    const rows: any[] = [<Box key="us-md-bar" {...BOX.section} paddingBottom={LOOK.air}>{S('us-md-bar-s', stackSvg(barW, models.map(([, v], n) => ({ v, color: BAR[n % BAR.length]! }))), barW, 8, 'cost by model')}</Box>]
+    const rows: any[] = [<Box key="us-md-bar" {...BOX.section} paddingBottom={LOOK.air}>{Wide('us-md-bar-s', stackSvg(models.map(([, v], n) => ({ v, color: BAR[n % BAR.length]! }))), 8, 'cost by model')}</Box>]
     models.forEach(([m, v], n) =>
       rows.push(Row(`us-md-${m}`, [Col(`us-md-${m}-c`, 2, S(`us-md-${m}-d`, sq(BAR[n % BAR.length]!), 8, 8, m)), Flex(`us-md-${m}-f`, T(`us-md-${m}-n`, m[0]!.toUpperCase() + m.slice(1))), T(`us-md-${m}-p`, pct(v / mSum), { size: 'footnote', tabular: true, color: 'subtle' }), T(`us-md-${m}-v`, money(v), { tabular: true })], { pad: 1 })),
     )
@@ -508,7 +518,7 @@ export function usageCard(cx: Cx) {
       { key: 'input', name: 'Fresh input', v: tokens.input },
       { key: 'output', name: 'Output', v: tokens.output },
     ] as const
-    const rows: any[] = [<Box key="us-t-bar" {...BOX.section} paddingBottom={LOOK.air}>{S('us-t-bar-s', stackSvg(barW, kinds.map(x => ({ v: x.v, color: TOKEN[x.key] }))), barW, 8, 'tokens by kind')}</Box>]
+    const rows: any[] = [<Box key="us-t-bar" {...BOX.section} paddingBottom={LOOK.air}>{Wide('us-t-bar-s', stackSvg(kinds.map(x => ({ v: x.v, color: TOKEN[x.key] }))), 8, 'tokens by kind')}</Box>]
     for (const x of kinds)
       rows.push(Row(`us-k-${x.key}`, [Col(`us-k-${x.key}-c`, 2, S(`us-k-${x.key}-d`, sq(TOKEN[x.key]), 8, 8, x.name)), Flex(`us-k-${x.key}-f`, T(`us-k-${x.key}-n`, x.name)), T(`us-k-${x.key}-v`, kTok(x.v), { tabular: true })], { pad: 1 }))
     const works = (hit ?? 0) >= 0.5

@@ -60,6 +60,16 @@ export function paneUi(resolved: any, fold: Folds) {
   const { defaults, isOpen, flip } = fold
 
   const S = (key: string, source: string, w: number, ht: number, alt: string) => (Svg ? <Svg key={key} source={source} alt={alt} width={w} height={ht} /> : null)
+  // A picture as wide as its row, its SVG stretched (preserveAspectRatio="none"), as the Now card's progress bar: a
+  // width in pixels would be cells x 7.5, and a cell is wider on some desktops, leaving the picture short of the card.
+  const Wide = (key: string, source: string, ht: number, alt: string) =>
+    Svg ? (
+      <Box key={key} flexDirection="row" width="100%">
+        <Box key={`${key}-f`} {...BOX.fill}>
+          <Svg key={`${key}-p`} source={source} alt={alt} height={ht} />
+        </Box>
+      </Box>
+    ) : null
   const Pill = (key: string, text: string, tone: string) => {
     const p = pillSrc(text, tone)
     return S(key, p.src, p.w, 16, text)
@@ -191,5 +201,5 @@ export function paneUi(resolved: any, fold: Folds) {
     )
   }
 
-  return { S, Pill, IconPill, Dot, Mark, StatusCircle, ItemEnd, Item, Tile, Cell, Col, Flex, T, Age, plain, Row, Fold, Folded, TitleToggle, Card, Header }
+  return { S, Wide, Pill, IconPill, Dot, Mark, StatusCircle, ItemEnd, Item, Tile, Cell, Col, Flex, T, Age, plain, Row, Fold, Folded, TitleToggle, Card, Header }
 }

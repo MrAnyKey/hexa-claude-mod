@@ -38,9 +38,8 @@ export const REPO_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="14" hei
 // The 1 px rule between rows of a group (merge requests, a child session's items).
 // A thin rule across a card, `w` px wide: 8 px high with a 1 px line in its middle. Draw it with an alt: the desktop does
 // not draw a picture whose alt is empty (the rules between groups were not there at all).
-export const ruleSvg = (w: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="8" viewBox="0 0 ${w} 8"><rect y="3.5" width="${w}" height="1" fill="#3a3a3a"/></svg>`
-// The width a rule or a bar takes inside a card of `cols` columns.
-export const ruleW = (cols: number) => Math.max(120, Math.round((cols - 2) * 7.5))
+// A divider, stretched to its row (drawn with the pane's `Wide`): sized in cells, so it spans the card on every desktop.
+export const ruleSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="8" viewBox="0 0 1000 8" preserveAspectRatio="none"><rect y="3.5" width="1000" height="1" fill="#3a3a3a"/></svg>`
 
 // "Ada L." for "Ada Lovelace": a person's name where a row has little room.
 export const shortName = (n: string) => `${n.split(/\s+/)[0]}${n.includes(' ') ? ` ${(n.split(/\s+/)[1] ?? '').slice(0, 1)}.` : ''}`
