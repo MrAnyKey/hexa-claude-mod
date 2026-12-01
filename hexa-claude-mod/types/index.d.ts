@@ -135,6 +135,8 @@ export type SpJob = {
   log?: string
   task?: string
   from?: SpFrom
+  // A script named render… (`node render.mjs`): only a candidate, shown once it prints `@hf-progress` (`shownJob`).
+  script?: boolean
 }
 // A creative app a session worked in: Blender's file and scene, or Resolve's project and timeline.
 export type SpApp = {
