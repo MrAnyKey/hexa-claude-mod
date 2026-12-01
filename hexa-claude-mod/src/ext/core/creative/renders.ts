@@ -9,7 +9,7 @@ import { childLines, taskEnds } from '../../../shared/transcript'
 // What this session does in creative apps: the Blender file and scene, the Resolve project and timeline it read through
 // their MCP servers, and the long renders it started (Blender and HyperFrames from the shell, Resolve through its MCP).
 // Read-only: the mod never calls these apps; it reads the session's own calls and the render logs the shell writes.
-export const creative = atom({ plugin: 'hexa', key: 'creative' } as const, { apps: [], jobs: [] }, { shape: 'creative-2' })
+export const creative = atom({ plugin: 'hexa', key: 'creative' } as const, { apps: [], jobs: [] }, { shape: 'creative-3' })
 
 export function readCreative($: any): Promise<SpCreative> {
   return read($, creative)
@@ -80,19 +80,20 @@ export function blenderRenderOf(command: string): { file: string; scene: string;
 }
 
 // A HyperFrames render: `hyperframes render ...`, named by its output file.
-export function hyperframesRenderOf(command: string): { label: string; log?: string } | null {
+export function hyperframesRenderOf(command: string): { label: string; log?: string; script?: true } | null {
   const win = windowsCommand(command)
   for (const step of shellSteps(command)) {
     const w = step.words
     // A project's own render script (`python render.py`, `node render.mjs`, `sh render.sh`) that drives the renders
-    // itself: named after its folder; its progress is the `@hf-progress` lines it prints.
+    // itself: named after its folder; its progress is the `@hf-progress` lines it prints. Any script may be named
+    // render…, so this is only a candidate (`script`): a job shown once such a line comes (`shownJob`).
     if (/^(python3?|py|node|bun|sh|bash)$/.test(step.prog)) {
       const script = w.slice(1).find(x => !x.startsWith('-'))
       // A query (`--status`, `--help`, `--dry-run`) renders nothing.
       const query = w.some(x => /^(--status|--help|-h|--list|--dry-run|-n)$/.test(x))
       if (script && !query && /(^|[\\/])render[\w-]*\.(py|mjs|cjs|js|ts|sh)$/i.test(script)) {
         const dir = base(/[\\/]/.test(script) ? script.replace(/[\\/][^\\/]+$/, '') : step.cwd)
-        return { label: dir ? `${dir} · ${base(script)}` : base(script), ...logOf(step, win) }
+        return { label: dir ? `${dir} · ${base(script)}` : base(script), ...logOf(step, win), script: true }
       }
     }
     // `hyperframes`, a path to it, or a pinned version through npx (`npx -y hyperframes@0.9.104 render`).
@@ -210,6 +211,8 @@ export async function noteCreative($: any, tool: string, input: any, result: any
     const taskId: string | undefined = result?.backgroundTaskId
     const stdout = String(result?.stdout ?? '')
     const dir = tasksDir || (taskId ? tasksDirOf(await $.session.info().catch(() => null)) : undefined)
+    // a render script run in the foreground may print its progress to a log of its own (`> render.log`, `| tee`)
+    const logText = !taskId && hf?.script && hf.log ? await tail($, hf.log, TAIL) : ''
     await update($, creative, c => {
       // The frame range comes from the same file and scene as Blender last reported them, in the same session.
       const known = c.apps.find(x => x.app === 'blender' && sameFrom(x.from, from))
@@ -221,12 +224,19 @@ export async function noteCreative($: any, tool: string, input: any, result: any
       const common = { id, done: 0, status: 'running' as const, startedAt: now, updatedAt: now, ...(log ? { log } : {}), ...(taskId ? { task: taskId } : {}), ...fromPart }
       const job: SpJob = bl
         ? { ...common, app: 'blender', label: [base(bl.file) || 'Blender render', bl.scene].filter(Boolean).join(' · '), total: start != null && end != null ? end - start + 1 : 0, start }
-        : { ...common, app: 'hyperframes', label: hf!.label, total: 0 }
-      const next = taskId ? job : progressed(job, stdout, now, result?.interrupted ? 'failed' : 'done')
+        : { ...common, app: 'hyperframes', label: hf!.label, total: 0, ...(hf!.script ? { script: true } : {}) }
+      const next = taskId ? job : progressed(job, logText ? `${stdout}\n${logText}` : stdout, now, result?.interrupted ? 'failed' : 'done')
+      // a script that ran in the foreground and printed no progress was no HyperFrames render
+      if (!taskId && !shownJob(next)) return c
       return { ...c, jobs: putJob(c.jobs, next) }
     })
   }
 }
+
+// Whether a job is shown and counted: a render script (`script`) only once its `@hf-progress` gave it a total.
+export const shownJob = (j: SpJob) => !(j.script && !j.total)
+// A render script that ended without printing progress was no render: dropped from the kept jobs.
+const keptJobs = (jobs: SpJob[]) => jobs.filter(j => shownJob(j) || j.status === 'running')
 
 // A job moved on by the text of its log; `ended` says how it ended when the process is known to be over.
 export function progressed(job: SpJob, text: string, now: number, ended?: string): SpJob {
@@ -254,9 +264,14 @@ export function progressed(job: SpJob, text: string, now: number, ended?: string
 export async function endTasks($: any, ends: Record<string, string>, from?: SpFrom) {
   if (!Object.keys(ends).length) return
   const now = Date.now()
+  const ending = (j: SpJob) => !!j.task && !!ends[j.task] && sameFrom(j.from, from) && j.status === 'running'
+  // A render script's progress is in its log, which a tick may not have read yet (a short render, a read-back): read it
+  // before deciding, so one that printed progress stays and one that printed none is dropped.
+  const logs: Record<string, string> = {}
+  for (const j of (await readCreative($)).jobs) if (ending(j) && j.script && j.log) logs[j.id] = await tail($, j.log, TAIL)
   await update($, creative, c => ({
     ...c,
-    jobs: c.jobs.map(j => (j.task && ends[j.task] && sameFrom(j.from, from) && j.status === 'running' ? progressed(j, '', now, ends[j.task]) : j)),
+    jobs: keptJobs(c.jobs.map(j => (ending(j) ? progressed(j, logs[j.id] ?? '', now, ends[j.task!]) : j))),
   }))
 }
 export async function noteStopped($: any, taskId: string) {
@@ -306,10 +321,10 @@ export async function pollRenders($: any, info: any) {
     const n = progressed(j, await tail($, j.log!, TAIL), now)
     if (n.done !== j.done || n.status !== j.status || n.total !== j.total) moved[j.id] = n
   }
-  if (Object.keys(moved).length) await update($, creative, cc => ({ ...cc, jobs: cc.jobs.map(j => moved[j.id] ?? j) }))
+  if (Object.keys(moved).length) await update($, creative, cc => ({ ...cc, jobs: keptJobs(cc.jobs.map(j => moved[j.id] ?? j)) }))
   // Hexa works while a render runs and is pleased when one finishes (with Anime extras on).
-  if (Object.values(moved).some(j => j.status === 'done')) setMood($, 'success')
-  else if (running.some(j => !moved[j.id] || moved[j.id]!.status === 'running')) nudgeMood($, 'working-terminal')
+  if (Object.values(moved).some(j => j.status === 'done' && shownJob(j))) setMood($, 'success')
+  else if (running.some(j => shownJob(moved[j.id] ?? j) && (!moved[j.id] || moved[j.id]!.status === 'running'))) nudgeMood($, 'working-terminal')
 }
 
 // A file's tail with its line ends as \n (render logs redraw a line with \r); '' where it cannot be read.

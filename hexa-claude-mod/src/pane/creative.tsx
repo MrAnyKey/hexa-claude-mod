@@ -1,5 +1,5 @@
 import type { SpApp, SpFrom, SpJob } from '../../types'
-import { base, leftMs } from '../ext/core/creative/renders'
+import { base, leftMs, shownJob } from '../ext/core/creative/renders'
 import { ago, ruleSvg } from '../ui/draw'
 import type { Cx } from './context'
 import { ic } from './icons'
@@ -25,7 +25,9 @@ export const CHILD_GLYPH =
 export function creativeCard(cx: Cx) {
   const { cr: c, Box, Svg, Progress, Mark, S, Wide, Col, Flex, T, Age, Row, Card, Header, innerCols, blocks } = cx
   const apps = (c.apps ?? []).filter(a => a.file || a.scene || a.project || a.timeline)
-  if (!apps.length && !c.jobs.length) return
+  // a render script that has not printed progress is no render yet (`shownJob`)
+  const jobs = c.jobs.filter(shownJob)
+  if (!apps.length && !jobs.length) return
   // A clapperboard, in the grey of the other card titles' marks.
   const CLAP = ic('<g fill="none" stroke="#a0a0a0" stroke-width="1.4" stroke-linejoin="round"><rect x="2" y="6.5" width="12" height="7.5" rx="1"/><path d="M2.3 6.4 13 3.3l-.6-2-10.7 3.1Z"/><path d="m5.2 3.5 1.6 2.1M8.6 2.5l1.6 2.1"/></g>')
   const now = Date.now()
@@ -60,10 +62,10 @@ export function creativeCard(cx: Cx) {
   const rows: any[] = []
   // This session's own items first, as they were.
   apps.filter(a => !a.from).forEach((a, i) => rows.push(appRow(`cr-a${i}`, a, 1)))
-  c.jobs.filter(j => !j.from).forEach((j, i) => rows.push(...jobRows(`cr-j${i}`, j, 1)))
+  jobs.filter(j => !j.from).forEach((j, i) => rows.push(...jobRows(`cr-j${i}`, j, 1)))
   // Then one group per child session, the most recently active first: a rule, its title, its items indented.
   const kids = new Map<string, { from: SpFrom; at: number }>()
-  for (const x of [...apps, ...c.jobs]) {
+  for (const x of [...apps, ...jobs]) {
     if (!x.from) continue
     const at = 'updatedAt' in x ? x.updatedAt : x.at
     const k = kids.get(x.from.id)
@@ -84,8 +86,8 @@ export function creativeCard(cx: Cx) {
       ], { pad: 1, hover: false }),
     )
     apps.filter(a => a.from?.id === k.from.id).forEach((a, i) => rows.push(appRow(`cs${g}-a${i}`, a, 3)))
-    c.jobs.filter(j => j.from?.id === k.from.id).forEach((j, i) => rows.push(...jobRows(`cs${g}-j${i}`, j, 3)))
+    jobs.filter(j => j.from?.id === k.from.id).forEach((j, i) => rows.push(...jobRows(`cs${g}-j${i}`, j, 3)))
   })
-  const running = c.jobs.filter(j => j.status === 'running').length
+  const running = jobs.filter(j => j.status === 'running').length
   blocks.push([Card('c-creative', rows, Header('h-creative', S('h-creative-m', CLAP, 14, 14, 'creative apps'), 'Creative apps', [T('h-creative-c', running ? `${running} rendering` : '', { size: 'footnote', color: 'subtle' })]))])
 }
