@@ -295,8 +295,8 @@ export function nowCard(cx: Cx) {
       Row('now-demo', [T('now-demo-t', `Demo ${cx.demo.index + 1}/${cx.demo.count}${cx.demo.held ? ' held' : ''} · ${cx.demo.name} · /hexa demo stops it`, { size: 'footnote', color: 'warning' })], { hover: false }),
     )
   // On the terminal, with Anime extras on, she sits left of the Now card's rows: an Image of her as coloured ASCII art
-  // where the terminal draws pixels (kitty, Ghostty, iTerm2), in a box of 32 x 16 cells, else her picture in half-block
-  // pixels (a Raster), 40 x 20 cells where the card has room, else 32 x 16. With her sisters, her own
+  // where the terminal draws pixels (kitty, Ghostty, iTerm2), else her picture in half-block pixels (a Raster); either
+  // way 40 x 20 cells where the card has room, else 32 x 16 (Settings → Avatar size). With her sisters, her own
   // delegating face (their group picture cropped to a face shows pieces of several).
   const face = /^agents/.test(mood ?? '') ? 'delegating' : mood ?? 'idle'
   const faceColor = /^prod/.test(face) ? (face === 'prod' ? 'error' : 'warning') : 'claude'

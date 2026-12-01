@@ -43,8 +43,8 @@ Hexa checks its marketplace every 30 minutes and offers a newer version in the N
 - The Atlassian MCP connected for Jira titles and statuses.
 - In a terminal (the CLI): a monospaced font with the common Unicode shapes the pane draws (✓ ✗ ● ○ ‖ ■ □ ◆ ↗ ↑ ›,
   box drawing, the blocks ▁ to █). Cascadia Code or Mono, Consolas, Menlo, SF Mono and DejaVu Sans Mono have them, or
-  the terminal takes them from a fallback font. A terminal that draws hyperlinks (Windows Terminal, iTerm2, kitty,
-  WezTerm, recent GNOME Terminal) keeps links to their labels; others print the address after them.
+  the terminal takes them from a fallback font. A link in the pane is a press in any terminal: it opens the address
+  with the system's own opener (the default browser), so a terminal without hyperlinks prints no addresses.
 - For icons in the terminal (the **Nerd Font icons** setting, off by default): a [Nerd Font](https://www.nerdfonts.com/)
   as the terminal's font, best its "Mono" variant so every icon takes one cell (MesloLGS NF, CaskaydiaCove Nerd Font
   Mono, JetBrains Mono Nerd Font Mono). Any patched version works: the pane uses the Font Awesome, Octicons and Devicons

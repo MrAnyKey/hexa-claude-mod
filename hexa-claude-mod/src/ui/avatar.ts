@@ -84,8 +84,6 @@ export const PIXELS: Record<string, string> = {}
 // (art/cells/<columns>, made by art/scripts/half_cells.py): 40 x 20 cells where the Now card has room, else 32 x 16.
 export const CELL_SIZES = [40, 32]
 export const CELLS: Record<number, Record<string, { columns: number; rows: number; cells: string }>> = { 40: {}, 32: {} }
-// The box her picture takes left of the Now card's rows, in cells, either way.
-export const HER_BOX = { columns: 32, rows: 16 }
 // Where the terminal draws no pictures: her face as a kaomoji per mood, one line of text, in glyphs every monospace
 // font has (Warp's and Windows Terminal's fonts drew ◕ and ◣ as other shapes).
 export const FACES: Record<string, string> = {
