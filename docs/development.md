@@ -74,6 +74,48 @@ flowchart LR
 - A Button draws its own font and insets its label: keep labels that must line up as Text.
 - A hidden hover card (`display: "none"`) has no `key`.
 
+## Drawing for the terminal
+
+The same pane draws on the desktop and in an interactive CLI session (`e.surface` is `terminal`), and the terminal
+draws less. `cx.term` says which; with it false nothing changes.
+
+| | Desktop | Terminal |
+|---|---|---|
+| `Svg` (avatar, circles, pills, logos, charts) | drawn | not drawn: the table hands out a fragment, so `Svg` is set and shows nothing |
+| `Raster`, `Image` | none | `Raster` (coloured cells) everywhere; `Image` only where the terminal has a graphics protocol |
+| Theme colours | the app's | the terminal's: `subtle` is about the pane's own background, `inactive` reads |
+| Fills of a fixed colour | drawn | drawn, beside the terminal's own background |
+| Text size, `mono`, `tabular` | drawn | ignored: one monospaced size |
+| `hover` | drawn | only where the terminal reports the pointer |
+| Spacing steps | the app's scale | cells: across `xs`/`sm` 1, `md` 2, `lg` 3; down `xs`/`sm` 0, `md`/`lg` 1 |
+
+So on the terminal a status circle, spinner, dot or pill is a coloured glyph (`paneUi`'s `StatusCircle`, `Spin`, `Dot`,
+`Pill`), a mark with no glyph leaves no column (`Col`), the avatar keeps no room, and `forTerminal` (pane/ui.tsx) runs
+on the finished tree: `subtle` and fixed greys become `inactive`, the states' colours the theme's keys (`success`, `error`, `warning`,
+`claude`, `merged`, `suggestion`), and boxes and hovers lose fills of a fixed colour, so a light terminal theme
+reads as a dark one; card borders take the theme's `subtle`. The tabs and the cards'
+text start at one column: two cells in, past a card's border and its row's padding; the version ends the tab row.
+
+Icons on the terminal come from `pane/glyphs.ts`, by the name a picture carries on the desktop (its alt or a logo's
+kind): plain one-cell glyphs only where they help a row, and with the `nerdFont` setting the Nerd Font icons, taken
+from the Font Awesome, Octicons and Devicons codes that every patched font has (MesloLGS NF, Cascadia Code NF,
+JetBrains Mono NF). A terminal does not tell a program its font, so the setting is the person's.
+
+With Anime extras on, the terminal draws her left of the Now card's rows, as the desktop does, in a box of 40 x 20
+cells where the card has room (94 cells inside it with Avatar size auto, 84 with large), else 32 x 16 (from 70): in kitty, Ghostty and iTerm2 3.5+ (told by their environment
+variables, not inside tmux) an `Image` of her as coloured ASCII art rendered at 96 x 48 glyphs
+(`hexa-claude-mod/art/pixels/<mood>.png`, from `art/scripts/ascii_pictures.py`); elsewhere a `Raster` of half-block
+pixels (each cell the upper half block, one pixel above another; quadrant blocks would be finer, but Warp draws those
+glyphs unevenly), made from her own frames, sharpened, with her eyes enlarged so they read at that size
+(`hexa-claude-mod/art/cells/<40|32>/<mood>.json`, from `art/scripts/half_cells.py`, run for each size). Run both again after new art. Glyphs alone
+were tried at every size and never kept her face; a card too narrow for the box shows her face as a kaomoji under its title. The setting `cliAvatar` (Settings → Avatar size, the terminal's alone) picks the size: auto, large, small or face.
+Each mood uses the frame of its sheet that shows the action best (`FRAME` in the script), her hair smoothed before the
+scale-down so it is a few clean locks. Beside her the card's rows make one column: the title, the tiles two by two, the
+plan, what was asked. The tool she is on is a tag painted into her picture's top row (`pane/badge.ts`; under an `Image`, which takes no
+paint, the same tag is the line under her): its name in its
+colour on a dark plate, its Nerd Font icon first with `nerdFont` on; not while idle or asleep, gone a minute after the
+last call.
+
 ## Releases
 
 Work goes to a release-candidate branch and is tried locally first. A release folds it into `main`; a CI pipeline then

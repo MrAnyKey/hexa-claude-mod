@@ -19,6 +19,7 @@ import { intake, noteCall, promptByPerson, registerTrack, trackOp } from './sess
 import { TRACK, UNTRACK } from './shared/calls'
 import { menuHook } from './ui/menu'
 import { paneContext } from './pane/context'
+import { forTerminal } from './pane/ui'
 import { bisectSeconds, planBisect, planned, restOf, startBisect, stripTree, turnAt, turnNow } from './pane/strip'
 import type { Turn } from './pane/strip'
 import { againstLast, debugging, notePane, setDebug, renderedAt, sinceRender, treeDiff, traceLine, traceDue, traceText, noteScroll, paneReport } from './pane/memo'
@@ -29,6 +30,7 @@ import { extCards } from './work/items'
 import { noteAwsProfiles, noteUsage, prodNow } from './warn/prod'
 import { endRisk, noteRisk, riskOf } from './warn/risk'
 import { hexaOn, noteFocus, notePlan, noteRecap, paneClosed, refreshAll, startPane } from './session/session'
+import { CLI_AVATAR } from './shared/opts'
 import { AVATAR, BASE, OPT, RUNNING, loadOpts, setOpt } from './account/settings'
 import type { Opts } from './account/settings'
 import { setInteractive } from './account/usage'
@@ -48,8 +50,9 @@ export const register: Register = (on, options) => {
   const o = (options ?? {}) as any
   markEntrance()
   // Every switch is off unless set on, but avatar speech is on unless set off.
-  for (const k of Object.keys(BASE) as (keyof Opts)[]) BASE[k] = k === 'avatarSpeech' ? o[k] !== false : o[k] === true
-  for (const k of Object.keys(OPT) as (keyof typeof OPT)[]) OPT[k] = BASE[k]
+  for (const k of Object.keys(BASE) as (keyof Opts)[])
+    (BASE as any)[k] = k === 'cliAvatar' ? (CLI_AVATAR.includes(o[k]) ? o[k] : 'auto') : k === 'avatarSpeech' ? o[k] !== false : o[k] === true
+  for (const k of Object.keys(OPT) as (keyof typeof OPT)[]) (OPT as any)[k] = BASE[k]
   // /hexa on|off works either way; with the pane off it is all the mod does.
   const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout | extensions [add bitbucket | sync]' + DEMO_HINT + ' | debug [on | off | bisect]' }
   on('command.run', { command: 'hexa' }, async ($, e) => {
@@ -326,12 +329,13 @@ export const register: Register = (on, options) => {
     // ---------- assemble: one row between blocks, the tabs between the Now card and the rest
     const body: any[] = []
     blocks.forEach((b, i) => {
-      if (i === nowBlocks) body.push(<Box key="tabs-gap0" height={1} />, tabStrip(cx, tab), <Box key="tabs-gap" height={1} />)
+      if (i === nowBlocks) body.push(...(cx.term ? [] : [<Box key="tabs-gap0" height={1} />]), tabStrip(cx, tab), <Box key="tabs-gap" height={1} />)
       else if (i) body.push(<Box key={`gap-${i}`} height={1} />)
       body.push(...b)
     })
-    if (blocks.length === nowBlocks) body.push(<Box key="tabs-gap0" height={1} />, tabStrip(cx, tab))
-    if (cx.live.version) body.push(<Box key="ver" height={1} />, <Box key="ver-r" flexDirection="row" justifyContent="flex-end" paddingX={1}><Text size="caption" color="inactive">{`Hexa ${cx.live.version}${cx.live.channel === 'dev' ? ' · dev' : ''}`}</Text></Box>)
+    if (blocks.length === nowBlocks) body.push(...(cx.term ? [] : [<Box key="tabs-gap0" height={1} />]), tabStrip(cx, tab))
+    // On the terminal the version sits at the tab row's right end (pane/tabs.tsx): no row of its own.
+    if (cx.live.version && !cx.term) body.push(<Box key="ver" height={1} />, <Box key="ver-r" flexDirection="row" justifyContent="flex-end" paddingX={1}><Text size="caption" color="inactive">{`Hexa ${cx.live.version}${cx.live.channel === 'dev' ? ' · dev' : ''}`}</Text></Box>)
     const tree = (
       <Box flexDirection="column" paddingX={1} paddingY="sm">
         {body}
@@ -349,7 +353,7 @@ export const register: Register = (on, options) => {
     }
     if (turn !== lastTurn) traceLine(turn ? `--- bisect turn: ${turn} (12 s) ---` : '--- bisect over ---')
     lastTurn = turn
-    const shown = turn && turn !== 'full' ? stripTree(tree, turn) : tree
+    const shown = turn && turn !== 'full' ? stripTree(tree, turn) : cx.term ? forTerminal(tree) : tree
     let diff = { nodes: 0, changed: '?' }
     try {
       if (debugging()) diff = treeDiff(shown)

@@ -77,6 +77,49 @@ const FADE = 0.28
 const FRAMES_DIR = 'art/frames'
 
 export const URIS: Record<string, string[]> = {}
+// Her picture for the terminals that draw pixels, per mood: coloured ASCII art rendered finer than cells could draw it
+// (art/pixels, made by art/scripts/ascii_pictures.py), shown in a box of PIXELS_BOX cells.
+export const PIXELS: Record<string, string> = {}
+// Where the terminal draws no pictures, her picture in half-block pixels with her eyes enlarged, a Raster per size
+// (art/cells/<columns>, made by art/scripts/half_cells.py): 40 x 20 cells where the Now card has room, else 32 x 16.
+export const CELL_SIZES = [40, 32]
+export const CELLS: Record<number, Record<string, { columns: number; rows: number; cells: string }>> = { 40: {}, 32: {} }
+// The box her picture takes left of the Now card's rows, in cells, either way.
+export const HER_BOX = { columns: 32, rows: 16 }
+// Where the terminal draws no pictures: her face as a kaomoji per mood, one line of text, in glyphs every monospace
+// font has (Warp's and Windows Terminal's fonts drew ◕ and ◣ as other shapes).
+export const FACES: Record<string, string> = {
+  idle: '(•‿•)',
+  listening: '(•ω•)',
+  thinking: '(•_•)…',
+  reading: '(•_•)≡',
+  searching: '(o_O)',
+  editing: '(•_•)/~',
+  'working-terminal': '(•_•)>_',
+  delegating: '(•‿•)/',
+  success: '(^‿^)',
+  error: '(>_<)',
+  'waiting-for-you': '(•o•)?',
+  sleeping: '(-_-) zZ',
+  prod: '(`_´)',
+  'prod-read': '(•_•)',
+}
+// Whether this terminal draws an Image's pixels: kitty, Ghostty, iTerm2 3.5 or later, told by their own variables (a
+// terminal does not say so otherwise); not inside tmux or screen, where it takes settings this cannot see.
+export let PIXELS_OK = false
+async function drawsPixels($: any): Promise<boolean> {
+  const v = (x: unknown) => String(x || '')
+  if (v(await $.env.get('TMUX').catch(() => '')) || v(await $.env.get('STY').catch(() => ''))) return false
+  const term = v(await $.env.get('TERM').catch(() => ''))
+  const prog = v(await $.env.get('TERM_PROGRAM').catch(() => ''))
+  if (term === 'xterm-kitty' || v(await $.env.get('KITTY_WINDOW_ID').catch(() => ''))) return true
+  if (/ghostty/i.test(prog) || /ghostty/i.test(term) || v(await $.env.get('GHOSTTY_RESOURCES_DIR').catch(() => ''))) return true
+  if (prog === 'iTerm.app') {
+    const [major = 0, minor = 0] = v(await $.env.get('TERM_PROGRAM_VERSION').catch(() => '')).split('.').map(Number)
+    return major > 3 || (major === 3 && minor >= 5)
+  }
+  return false
+}
 let ANCHORS: any = null
 let petLoading: Promise<void> | null = null
 
@@ -129,6 +172,18 @@ export async function loadPet($: any) {
         PET[st] = petSvg(st, uris)
         FIRST[st] = uris[0]!
         URIS[st] = uris
+      }
+    }
+    PIXELS_OK = await drawsPixels($)
+    for (const st of PET_STATES) {
+      const png = await $.fs.read(`${$.plugin.root}/art/pixels/${st}.png`, { as: 'bytes' }).catch(() => null)
+      if (png?.base64) PIXELS[st] = png.base64
+      for (const size of CELL_SIZES) {
+        const raw = await $.fs.read(`${$.plugin.root}/art/cells/${size}/${st}.json`).catch(() => null)
+        try {
+          const g = JSON.parse(typeof raw === 'string' ? raw : (raw?.text ?? 'null'))
+          if (g?.cells && g.columns > 0 && g.rows > 0) CELLS[size]![st] = g
+        } catch {}
       }
     }
     // Where each sister is in the sister sets: her badge spot and her glow, per frame (agents-anchors.json).

@@ -25,7 +25,9 @@ export function mrsCard(cx: Cx) {
   // Requests on more than one forge: each repo row carries its forge's logo, in the repo icon's place and size
   // (the card's header then shows the plain request icon).
   const mixed = new Set(list.map(forgeOf)).size > 1
-  const repoMark = (key: string, t: (typeof list)[number]) => (mixed ? Mark(key, forgeById(forgeOf(t))?.mark ?? '') : null) ?? S(key, REPO_ICON, 14, 14, 'repository')
+  const repoMark = (key: string, t: (typeof list)[number]) =>
+    cx.ForgeMark(key, forgeById(forgeOf(t))?.mark ?? '', (mixed ? Mark(key, forgeById(forgeOf(t))?.mark ?? '') : null) ?? S(key, REPO_ICON, 14, 14, 'repository'))
+  const repoForge = (key: string, t: (typeof list)[number]) => cx.Forge(key, forgeById(forgeOf(t))?.mark ?? '')
   const failing = live.find(gr => gr.id === 'fix')?.items.length ?? 0
   const rows: any[] = []
   const refCols = Math.max(...list.map(t => refOf(t).length)) + 1
@@ -39,7 +41,7 @@ export function mrsCard(cx: Cx) {
       const k = keyOf(t)
       if (ti === 0 || repoOf(items[ti - 1]!) !== repoOf(t))
         rows.push(
-          Row(`rp-${gr.id}-${k}`, [Col(`rp-${gr.id}-${k}-i`, 2, repoMark(`rp-${gr.id}-${k}-ic`, t)), T(`rp-${gr.id}-${k}-n`, repoOf(t), { weight: 'semibold' })], { hover: false }),
+          Row(`rp-${gr.id}-${k}`, [Col(`rp-${gr.id}-${k}-i`, 2, repoMark(`rp-${gr.id}-${k}-ic`, t)), T(`rp-${gr.id}-${k}-n`, repoOf(t), { weight: 'semibold' }), repoForge(`rp-${gr.id}-${k}-fw`, t)], { hover: false }),
         )
       else if (Svg)
         rows.push(
@@ -144,7 +146,7 @@ export function mrsCard(cx: Cx) {
       const k = keyOf(t)
       const sn = snaps[k]
       return [
-        !ci || sortedClosed[ci - 1]!.project !== t.project ? Row(`clr-${k}`, [Col(`clr-${k}-i`, 2, repoMark(`clr-${k}-ic`, t)), T(`clr-${k}-n`, repoOf(t), { weight: 'semibold', color: 'inactive' })], { hover: false }) : null,
+        !ci || sortedClosed[ci - 1]!.project !== t.project ? Row(`clr-${k}`, [Col(`clr-${k}-i`, 2, repoMark(`clr-${k}-ic`, t)), T(`clr-${k}-n`, repoOf(t), { weight: 'semibold', color: 'inactive' }), repoForge(`clr-${k}-fw`, t)], { hover: false }) : null,
         Row(`cl-${k}`, [
           Col(`cl-${k}-m`, 2, S(`cl-${k}-mk`, MR_ICON(sn?.state === 'closed' ? '#8a8a8a' : '#a985f0'), 14, 14, 'merge request')),
           Col(`cl-${k}-r`, 8, <Link key={`cl-${k}-l`} href={sn?.url || prUrl(t)} label={refOf(t)} />),

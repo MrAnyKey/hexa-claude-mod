@@ -1,5 +1,6 @@
 import { LOGOS } from '../ui/draw'
-import { dotSrc, iconPillSrc, pillSrc, statusCircleSrc } from './icons'
+import { CIRC, GLYPH, TONE, dotSrc, iconPillSrc, pillSrc, statusCircleSrc } from './icons'
+import { glyphOf } from './glyphs'
 
 // The pane's element helpers on its cell grid (20 px rows; a cell is 7.5 px wide on Windows and wider on macOS, so
 // nothing is sized in pixels from cells), built from the surface's resolved elements. Pure: what is
@@ -21,16 +22,26 @@ export const LOOK = {
   edge: 'lg',
   gutter: 1,
   gap: 1,
-  card: { border: '#303030' },
-  inset: '#212121',
-  // The pane's own background, behind every card.
+  // Fills and lines are see-through greys, so a light theme gets light plates and a dark one the dark ones it had
+  // (over the dark pane, #191919, these come to #303030 and #212121): a fixed dark fill put dark text on dark plates
+  // on a light theme. The desktop has no theme key for a fill and a mod cannot read which theme is on.
+  card: { border: 'rgba(127,127,127,0.23)', termBorder: 'subtle' },
+  inset: 'rgba(127,127,127,0.08)',
+  // The pane's own background, behind every card (the dark theme's; only for what must match it there).
   pane: '#191919',
+  // A hover card's plate: opaque, as it lies over rows, and dark on either theme as a pop-up is; its text is
+  // tipText and tipDim, light whatever the theme.
   raised: '#343434',
+  tipText: '#ececec',
+  tipDim: '#b8b8b8',
   hover: 'rgba(127,127,127,0.12)',
-  group: '#212121',
+  group: 'rgba(127,127,127,0.08)',
+  // A line in a picture that must sit under its fill on either theme (a bar's track, a spinner's ring, a seam).
+  track: 'rgba(127,127,127,0.25)',
   // A plain button's own hover: no chip behind its label (the label alone lights, by dimColor or a row's hover).
-  // (transparent is ignored by the app's button: the pane's own colour hides the chip on the pane)
-  noChip: { backgroundColor: '#191919' },
+  // (transparent is ignored by the app's button, and the pane's own colour showed a dark chip on a light theme: an
+  // all but clear grey hides it on both)
+  noChip: { backgroundColor: 'rgba(127,127,127,0.01)' },
 } as const
 
 // The Box props every card uses, by role: spread them (`<Box key={k} {...BOX.grow}>`) so the same role is the same
@@ -54,15 +65,49 @@ export const BOX = {
   inset: { flexDirection: 'column', columnGap: LOOK.gap, paddingX: LOOK.gutter, paddingY: LOOK.air, backgroundColor: LOOK.inset, width: '100%' },
 } as const
 
+// The finished tree for the terminal, dark or light: every colour the pane names becomes the theme's own (greys
+// `inactive`, the states' colours the theme's success, error, warning and the rest, which Claude Code draws dark on a
+// light theme), and no box or hover keeps a fill of a fixed colour.
+const THEMED: Record<string, string> = {
+  subtle: 'inactive', '#4a4a4a': 'inactive', '#8a8a8a': 'inactive', '#9a9a9a': 'inactive', '#a0a0a0': 'inactive', '#c4c4c4': 'inactive',
+  '#62c073': 'success', '#3fb6a8': 'success', '#ef6a5f': 'error', '#f2555a': 'error', '#e5a54b': 'warning', '#e8a33d': 'warning',
+  '#d97757': 'claude', '#a985f0': 'merged', '#4fc1c9': 'suggestion', '#6a8ff0': 'suggestion',
+}
+const fixed = (c: unknown) => typeof c === 'string' && /^(#|rgba?\()/.test(c)
+function noFill(o: any) {
+  if (!o || !fixed(o.backgroundColor)) return o
+  const { backgroundColor: _, ...rest } = o
+  return rest
+}
+// A box the pointer reveals (a hover tip): the terminal has no fill to lay it on, so its text lands on the rows under it.
+const revealed = (n: any) => n?.type === 'Box' && n.props?.display === 'none' && (n.hover?.display ?? n.props?.hover?.display) === 'flex'
+export function forTerminal(n: any): any {
+  if (n == null || typeof n !== 'object') return n
+  if (Array.isArray(n)) return n.filter(c => !revealed(c)).map(forTerminal)
+  // A link reads as one in the link colour, as every press does: its label becomes a Text child, which a Link takes.
+  if (n.type === 'Link' && !n.children?.length && n.props?.href)
+    return { ...n, children: [{ type: 'Text', props: { color: 'suggestion' }, children: [String(n.props.label ?? n.props.href)] }] }
+  const props = noFill({ ...n.props })
+  if (n.type === 'Text' && typeof props.color === 'string' && THEMED[props.color.toLowerCase()]) props.color = THEMED[props.color.toLowerCase()]
+  return { ...n, props, ...(n.hover ? { hover: noFill(n.hover) } : {}), ...(n.children ? { children: forTerminal(n.children) } : {}) }
+}
+
 export const plain = (t: string) => t.replace(/[`*_]+/g, '').replace(/^#+\s*/, '').replace(/\s+/g, ' ').trim()
 const cardId = (key: string) => `card-${key.replace(/^[hc]-/, '')}`
 
-export function paneUi(resolved: any, fold: Folds) {
+export function paneUi(resolved: any, fold: Folds, term = false, nerd = false) {
   const { Box, Text, Button } = resolved
-  const Svg = resolved.Svg ?? null
+  // The terminal draws no pictures (its table hands out a fragment for Svg): its marks are coloured glyphs, and a mark
+  // it cannot draw leaves no blank column.
+  const Svg = term ? null : resolved.Svg ?? null
   const { defaults, isOpen, flip } = fold
 
-  const S = (key: string, source: string, w: number, ht: number, alt: string) => (Svg ? <Svg key={key} source={source} alt={alt} width={w} height={ht} /> : null)
+  // On the terminal a picture is its glyph (glyphs.ts), by the name it carries, or nothing.
+  const Glyph = (key: string, name: string) => {
+    const gl = term ? glyphOf(name, nerd) : null
+    return gl ? <Text key={key} color={gl.color}>{gl.ch}</Text> : null
+  }
+  const S = (key: string, source: string, w: number, ht: number, alt: string) => (Svg ? <Svg key={key} source={source} alt={alt} width={w} height={ht} /> : Glyph(key, alt))
   // A picture as wide as its row, its SVG stretched (preserveAspectRatio="none"), as the Now card's progress bar: a
   // width in pixels would be cells x 7.5, and a cell is wider on some desktops, leaving the picture short of the card.
   // Its source is a `wideSvg` (ui/draw.ts).
@@ -75,22 +120,33 @@ export function paneUi(resolved: any, fold: Folds) {
       </Box>
     ) : null
   const Pill = (key: string, text: string, tone: string) => {
+    if (term) return <Text key={key} color={TONE[tone] ?? 'inactive'} wrap="truncate-end">{text}</Text>
     const p = pillSrc(text, tone)
     return S(key, p.src, p.w, 16, text)
   }
   const IconPill = (key: string, icon: string, text: string, tone: string) => {
+    if (term) return <Text key={key} color={TONE[tone] ?? 'inactive'}>{`${icon === 'approve' ? '✓' : '…'}${text ? ` ${text}` : ''}`}</Text>
     const p = iconPillSrc(icon, text, tone)
     return S(key, p.src, p.w, 16, p.alt)
   }
-  const Dot = (key: string, color: string) => S(key, dotSrc(color), 8, 8, 'dot')
+  const Dot = (key: string, color: string) => (term ? <Text key={key} color={color}>●</Text> : S(key, dotSrc(color), 8, 8, 'dot'))
   const Mark = (key: string, kind: string) => (LOGOS[kind] ? S(key, LOGOS[kind]!, 14, 14, kind) : null)
-  const StatusCircle = (key: string, st: string) => S(key, statusCircleSrc(st), 14, 14, st)
+  const StatusCircle = (key: string, st: string) => (term ? <Text key={key} color={CIRC[st] ?? CIRC.none}>{GLYPH[st] ?? GLYPH.none}</Text> : S(key, statusCircleSrc(st), 14, 14, st))
 
-  const Col = (key: string, units: number, node: any) => (
+  // Where a repository lives, on the terminal: its forge's icon with Nerd Font icons, else its name, dim, after the repo.
+  const Forge = (key: string, mark: string) => (term && !nerd && mark ? <Text key={key} color="inactive">{mark}</Text> : null)
+  const ForgeMark = (key: string, mark: string, fallback: any) => (term && nerd ? Glyph(key, mark) ?? fallback : fallback)
+  // A press on the terminal is in the link colour.
+  const Press = (label: string) => (term ? <Text key={`p-${label}`} color="suggestion">{label}</Text> : label)
+  // A spinner and a pause as glyphs on the terminal: running is one colour wherever it shows.
+  const Spin = (key: string, source: string, alt: string) => (term ? StatusCircle(key, 'running') : S(key, source, 14, 14, alt))
+  const Pause = (key: string, source: string, alt: string) => (term ? <Text key={key} color="#8a8a8a">‖</Text> : S(key, source, 14, 14, alt))
+
+  const Col = (key: string, units: number, node: any) => (term && node == null ? null : (
     <Box key={key} width={units} flexShrink={0} flexDirection="row" alignItems="center">
       {node}
     </Box>
-  )
+  ))
   const Flex = (key: string, node: any) => (
     <Box key={key} flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" alignItems="center" columnGap={1}>
       {node}
@@ -112,12 +168,13 @@ export function paneUi(resolved: any, fold: Folds) {
   // Every row has the same air above and below its text, so its text sits in the middle of its hover. An item of
   // several lines (a title and lines under it) is one hover group (`scope`): its lines have no air between them
   // (`under` on the lines under the title, `more` on all but the last, with ItemEnd for the air at its foot).
-  const Row = (key: string, cells: any[], opts: { group?: boolean; hover?: boolean; pad?: number; scope?: string; under?: boolean; more?: boolean } = {}) => (
+  // `top`: the cells sit on the row's first line (a mark beside a title with a line under it), not in its middle.
+  const Row = (key: string, cells: any[], opts: { group?: boolean; hover?: boolean; pad?: number; scope?: string; under?: boolean; more?: boolean; top?: boolean } = {}) => (
     <Box
       key={key}
       position="relative"
       flexDirection="row"
-      alignItems="center"
+      alignItems={opts.top ? 'flex-start' : 'center'}
       columnGap={1}
       paddingLeft={opts.pad ?? (DEEP.test(key) ? 5 : NESTED.test(key) ? 3 : 1)}
       paddingRight={1}
@@ -136,14 +193,15 @@ export function paneUi(resolved: any, fold: Folds) {
   // What takes the room a row leaves, one line high: a link (or its text) clipped to it.
   const Cell = (key: string, node: any) => <Box key={key} {...BOX.fill} height={1} overflow="hidden">{node}</Box>
   // An item of two lines as one hover group: its row, the line under it (`sub`, its key), and the air at its foot.
+  // On the terminal the line under a row with a mark starts under the row's text (the mark's two cells and the gap).
   const Item = (key: string, cells: any[], sub: string, under: any[] | null) => [
     Row(key, cells, { pad: 1, scope: `hexa-${key}`, more: true }),
-    under ? Row(sub, under, { pad: 1, scope: `hexa-${key}`, under: true, more: true }) : null,
+    under ? Row(sub, under, { pad: term && cells[0] ? 4 : 1, scope: `hexa-${key}`, under: true, more: true }) : null,
     ItemEnd(`${key}-end`, `hexa-${key}`),
   ]
   // A figure on a filled plate: its label (text, or a node of its own), the value, the line under it and maybe one more.
   const Tile = (key: string, label: any, value: string, sub: string, color?: string, more?: string) => (
-    <Box key={key} width={0} {...BOX.growCol} paddingLeft={LOOK.gutter} paddingY={LOOK.air} backgroundColor={LOOK.inset}>
+    <Box key={key} width={0} {...BOX.growCol} paddingLeft={term ? 0 : LOOK.gutter} paddingY={LOOK.air} backgroundColor={term ? undefined : LOOK.inset}>
       {typeof label === 'string' ? <Text size="caption" color="subtle" wrap="truncate-end">{label}</Text> : label}
       <Text size="footnote" weight="semibold" tabular color={color ?? 'text'} wrap="truncate-end">{value}</Text>
       <Text size="caption" color="subtle" tabular wrap="truncate-end">{sub}</Text>
@@ -168,7 +226,7 @@ export function paneUi(resolved: any, fold: Folds) {
   const TitleToggle = (key: string, title: string, id: string, size?: string) => (
     <Box key={`${key}-w${isOpen(id, defaults[id] ?? true) ? 1 : 0}`} flexDirection="row" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
       <Box key={`${key}-x`} flexShrink={1} minWidth={0}>
-        <Text size={size as any} wrap="truncate-end">{title}</Text>
+        <Text size={size as any} weight={term ? 'semibold' : undefined} color={term ? 'text' : undefined} wrap="truncate-end">{title}</Text>
       </Box>
       <Button key={key} plain hover={LOOK.noChip} onPress={flip(id)}>
         <Text size={size as any} color="subtle">{isOpen(id, defaults[id] ?? true) ? '▾' : '▸'}</Text>
@@ -180,7 +238,7 @@ export function paneUi(resolved: any, fold: Folds) {
     const shown = !header || isOpen(cardId(key), defaults[cardId(key)] ?? true) ? rows.filter(Boolean) : []
     const bare = header && !shown.length
     return (
-      <Box key={key} borderStyle="round" borderColor={LOOK.card.border} flexDirection="column" paddingTop={LOOK.edge} paddingBottom={LOOK.edge}>
+      <Box key={key} borderStyle="round" borderColor={term ? LOOK.card.termBorder : LOOK.card.border} flexDirection="column" paddingTop={term ? 0 : LOOK.edge} paddingBottom={term ? 0 : LOOK.edge}>
         {header ? (
           <Box key={`${key}-hd`} paddingX={1} paddingBottom={bare ? 0 : LOOK.air} flexDirection="column">
             {header}
@@ -190,6 +248,9 @@ export function paneUi(resolved: any, fold: Folds) {
       </Box>
     )
   }
+  // A header's figures on the terminal, where pills have no edges: a dot between them.
+  const apart = (key: string, right: any[]) =>
+    right.filter(Boolean).flatMap((r, i) => (i ? [<Text key={`${key}-sep${i}`} color="inactive">·</Text>, r] : [r]))
   const Header = (key: string, mark: any, title: string, right: any[]) => {
     const id = cardId(key)
     // a card that starts closed says so before its header is drawn
@@ -200,10 +261,10 @@ export function paneUi(resolved: any, fold: Folds) {
         {mark ? Col(`${key}-mk`, 2, mark) : null}
         {TitleToggle(`${key}-t`, title, id)}
         <Box flexGrow={1} />
-        {right}
+        {term ? apart(key, right) : right}
       </Box>
     )
   }
 
-  return { S, Wide, Pill, IconPill, Dot, Mark, StatusCircle, ItemEnd, Item, Tile, Cell, Col, Flex, T, Age, plain, Row, Fold, Folded, TitleToggle, Card, Header }
+  return { term, nerd, Glyph, Forge, ForgeMark, Press, S, Wide, Spin, Pause, Pill, IconPill, Dot, Mark, StatusCircle, ItemEnd, Item, Tile, Cell, Col, Flex, T, Age, plain, Row, Fold, Folded, TitleToggle, Card, Header }
 }

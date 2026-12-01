@@ -11,8 +11,10 @@ import type { Cx } from './context'
 // A press holds its tab through the demo's scenario it was made in (8 s); otherwise the scenario picks the tab.
 const DEMO_HOLD_MS = 8_000
 
+// A held scenario stands still, so a tab pressed while it shows stays.
 export function activeTab(cx: Cx, kept: { id: string; at: number }): string {
-  if (cx.demo?.tab && Date.now() - kept.at > DEMO_HOLD_MS) return cx.demo.tab
+  const pressedHere = !!cx.demo?.held && kept.at >= cx.demo.since
+  if (cx.demo?.tab && !pressedHere && Date.now() - kept.at > DEMO_HOLD_MS) return cx.demo.tab
   return cx.layout.tabs.some(t => t.id === kept.id) ? kept.id : cx.layout.tabs[0]!.id
 }
 
@@ -44,30 +46,33 @@ const CH = 6.8
 const UNDER_GAP = 4
 const UNDER_PAST = 9
 export function tabStrip(cx: Cx, active: string) {
-  const { Box, Button, Svg, Dot } = cx
+  const { Box, Button, Text, Svg, Dot } = cx
   const marks = tabMarks(cx)
   const narrow = cx.innerCols < 50
   const tabs = cx.layout.tabs.map(t => {
     const on = t.id === active
     const m = marks[t.id] ?? {}
     const text = `${t.label}${!narrow && m.n ? ` ${m.n}` : ''}`
-    const label = `${NBSP.repeat(2)}${text}${NBSP.repeat(2)}`
+    const label = cx.term ? text : `${NBSP.repeat(2)}${text}${NBSP.repeat(2)}`
     const w = Math.round(text.length * CH + 2 * UNDER_PAST)
     const lineH = UNDER_GAP + 2
     return (
       <Box key={`tab-${t.id}`} flexShrink={0} flexDirection="column" alignItems="center">
         {/* The dot one cell after the label: the desktop drops a Button label's trailing spaces, so without the gap it
             sat on the count ("Work 7●"). */}
-        <Box key={`tab-${t.id}-r-${active}`} flexDirection="row" alignItems="center" columnGap={m.dot && !on ? 1 : 0}>
-          <Button key={`tab-${t.id}-b`} plain dimColor={!on} hover={LOOK.noChip} onPress={cx.act.tab(t.id)}>
-            {label}
+        {/* On the terminal a tab that needs a look is its label in red: a dot beside it made the tabs move. */}
+        <Box key={`tab-${t.id}-r-${active}`} flexDirection="row" alignItems="center" columnGap={m.dot && !on && !cx.term ? 1 : 0}>
+          <Button key={`tab-${t.id}-b`} plain dimColor={!on && !(cx.term && m.dot)} hover={LOOK.noChip} onPress={cx.act.tab(t.id)}>
+            {cx.term && on ? <Text key={`tab-${t.id}-t`} color={OPEN} weight="semibold" underline>{label}</Text>
+              : cx.term && m.dot ? <Text key={`tab-${t.id}-t`} color={m.dot}>{label}</Text>
+              : label}
           </Button>
-          {m.dot && !on ? Dot(`tab-${t.id}-dot`, m.dot) : null}
+          {m.dot && !on && !cx.term ? Dot(`tab-${t.id}-dot`, m.dot) : null}
         </Box>
         {Svg ? (
           <Svg
             key={`tab-${t.id}-u`}
-            source={`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${lineH}" viewBox="0 0 ${w} ${lineH}"><rect y="${UNDER_GAP}" width="${w}" height="2" rx="1" fill="${on ? OPEN : LOOK.pane}"/></svg>`}
+            source={`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${lineH}" viewBox="0 0 ${w} ${lineH}"><rect y="${UNDER_GAP}" width="${w}" height="2" rx="1" fill="${on ? OPEN : 'none'}"/></svg>`}
             alt={on ? `${t.label} tab, open` : `${t.label} tab`}
             width={w}
             height={lineH}
@@ -78,8 +83,13 @@ export function tabStrip(cx: Cx, active: string) {
     )
   })
   return (
-    <Box key="tabs" flexDirection="row" alignItems="flex-end" columnGap={3} paddingX={LOOK.gutter}>
+    // On the terminal the labels start where the cards' text does: past a card's border and its row's padding.
+    <Box key="tabs" flexDirection="row" alignItems="flex-end" columnGap={3} {...(cx.term ? { paddingLeft: 2, paddingRight: 2 } : { paddingX: LOOK.gutter })}>
       {tabs}
+      {cx.term && cx.live.version ? [
+        <Box key="tabs-sp" flexGrow={1} />,
+        <Text key="ver-r" color="inactive">{`Hexa ${cx.live.version}${cx.live.channel === 'dev' ? ' · dev' : ''}`}</Text>,
+      ] : null}
     </Box>
   )
 }

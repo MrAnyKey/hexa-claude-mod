@@ -1,16 +1,17 @@
 import type { MrJob, SpCommitPipe } from '../../types'
 import { ACTIVE } from '../shared/constants'
-import { keyOf, refOf } from '../ext/core/git/refs'
+import { forgeOf, keyOf, refOf } from '../ext/core/git/refs'
+import { forgeById } from '../ext/core/git/forges'
 import { G_COMMIT, REPO_ICON, ago } from '../ui/draw'
 import type { Cx } from './context'
 import { MR_ICON, PIPE_ICON, jobState } from './icons'
-import { BOX } from './ui'
+import { BOX, LOOK } from './ui'
 
 const attention = (j: MrJob) => j.status === 'failed' || ACTIVE.test(j.status) || j.status === 'manual'
 
 // Work in progress: the agent's last commit, then what blocks each open MR and how to clear it.
 export function pipelineCard(cx: Cx) {
-  const { Box, Text, Link, snaps, work, S, Pill, Col, Flex, T, Age, StatusCircle, stagesOf, PipeSummary, StatusRow, JobRow, Row, Card, Header, blocks } = cx
+  const { Box, Text, Link, snaps, work, S, Forge, ForgeMark, Pill, Col, Flex, T, Age, StatusCircle, stagesOf, PipeSummary, StatusRow, JobRow, Row, Card, Header, blocks } = cx
   const BLOCK: Record<string, [string, string, string]> = {
     conflict: ['Merge conflict', 'rebase onto the target branch and resolve the conflicts', 'red'],
     need_rebase: ['Behind the target branch', 'rebase the branch', 'amber'],
@@ -34,8 +35,8 @@ export function pipelineCard(cx: Cx) {
         ...st.jobs.map((j, ji) => (
           <Box key={`${key}-${si}-${ji}`} position="relative" flexShrink={0}>
             {StatusCircle(`${key}-${si}-${ji}-c`, jobState(j))}
-            <Box position="absolute" top={-1} left={2} display="none" hover={{ display: 'flex' }} backgroundColor="#2a2a2a" paddingX={1}>
-              <Text size="footnote" wrap="truncate-end">{`${j.name} · ${st.name} · ${jobState(j)}`}</Text>
+            <Box position="absolute" top={-1} left={2} display="none" hover={{ display: 'flex' }} backgroundColor={LOOK.raised} paddingX={1}>
+              <Text size="footnote" wrap="truncate-end" color={LOOK.tipText}>{`${j.name} · ${st.name} · ${jobState(j)}`}</Text>
             </Box>
           </Box>
         )),
@@ -63,11 +64,13 @@ export function pipelineCard(cx: Cx) {
     const firstOfRepo = !wi || projectOf(items[wi - 1]!) !== cpv.project
     if (wi && firstOfRepo) rows.push(<Box key={`${x}-gap`} {...BOX.gap} />)
     const target = sn?.target
+    const forge = forgeById(forgeOf(cpv))?.mark ?? ''
     if (firstOfRepo)
       rows.push(
         Row(`${x}-repo`, [
-          Col(`${x}-repo-i`, 2, S(`${x}-repo-ic`, REPO_ICON, 14, 14, 'repository')),
+          Col(`${x}-repo-i`, 2, ForgeMark(`${x}-repo-fg`, forge, S(`${x}-repo-ic`, REPO_ICON, 14, 14, 'repository'))),
           T(`${x}-repo-n`, cpv.project.split('/').pop() ?? cpv.project, { weight: 'semibold' }),
+          Forge(`${x}-repo-fw`, forge),
           cpv.branch ? Flex(`${x}-repo-b`, T(`${x}-repo-bt`, `${cpv.branch}${target && !/^(main|master)$/.test(target) ? ` → ${target}` : ''}`, { size: 'footnote', color: 'subtle' })) : null,
         ], { hover: false, pad: 1 }),
       )
@@ -91,7 +94,7 @@ export function pipelineCard(cx: Cx) {
         </Box>,
         post ? Pill(`${x}-cp-mg`, 'merged', 'purple') : null,
         cpv.at ? Age(`${x}-cp-a`, ago(cpv.at)) : null,
-      ], { pad: 3 }),
+      ], { pad: 3, top: cx.term }),
     )
     if (cpv.jobs.length || cpv.pipelineUrl)
       rows.push(

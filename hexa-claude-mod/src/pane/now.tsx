@@ -1,4 +1,4 @@
-import { FIRST, INTRO_MS, LOADED_AT, PET, SLEEP_MS, introSvg, sistersSvg } from '../ui/avatar'
+import { CELLS, CELL_SIZES, FACES, FIRST, PIXELS, PIXELS_OK, INTRO_MS, LOADED_AT, PET, SLEEP_MS, introSvg, sistersSvg } from '../ui/avatar'
 import type { SisterOf } from '../ui/avatar'
 import { SPEAK_MS } from '../shared/constants'
 import { LOGOS, V7_SPEECH, V7_SPIN, WIDE_VW, ago, clip, dur, esc, hm, wideSvg } from '../ui/draw'
@@ -9,6 +9,8 @@ import { money } from '../account/usage'
 import { hotCount, hotRisk } from '../warn/risk'
 import { demoQuiet } from '../world/demo'
 import { BOX, LOOK } from './ui'
+import { withBadge } from './badge'
+import { glyphOf } from './glyphs'
 
 const FONT = "'Segoe UI',-apple-system,system-ui,sans-serif"
 
@@ -37,7 +39,7 @@ export function nowCard(cx: Cx) {
   // Prod: a small pill by the title always; the avatar says more only when something happens.
   const dw = cx.demo?.world
   // Anime extras as the account set them, or as the scenario shows them; her name is Hexa in the demo.
-  const avatarOn = cx.world.settings.showAvatar
+  const avatarOn = cx.world.settings.showAvatar && !!Svg
   const sp0 = cx.world.speak
   const fresh = sp0 && Date.now() - sp0.at < SPEAK_MS ? sp0 : null
   // Her cloud with Anime extras on; with them off, the same words as one line under the tiles.
@@ -105,11 +107,16 @@ export function nowCard(cx: Cx) {
   const PAUSE = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16"><rect x="4" y="3" width="3" height="10" rx="1" fill="#8a8a8a"/><rect x="9" y="3" width="3" height="10" rx="1" fill="#8a8a8a"/></svg>'
   const CHECK = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16"><path d="M4.5 8.5l2.3 2.3 4.7-5.3" fill="none" stroke="#62c073" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   const ask = fc.prompt ? fc.prompt.replace(/\s+/g, ' ') : ''
+  // Her mood, for the terminal's picture of her in cells.
+  let mood: string | null = null
+  // the tiles, for the terminal's layout beside her (two by two)
+  let tileList: any[] = []
   const nowRows: any[] = [
     Row('now-t', [
       // Room for the avatar's head, which rises from the tile below into this row.
-      <Box key="now-mark" width={c && avatarOn ? 13 : 0} {...BOX.fixed} />,
-      // Her name in a small speech bubble, its tail pointing back at her.
+      avatarOn || !cx.term ? <Box key="now-mark" width={c && avatarOn ? 13 : 0} {...BOX.fixed} /> : null,
+      // Her name in a small speech bubble, its tail pointing back at her: a gold plate with dark letters, which reads on
+      // a light and a dark theme alike (a dark plate stood out as a dark blot on a light one).
       c && avatarOn && Svg
         ? (() => {
             const nm = dw ? 'Hexa' : AVATAR
@@ -117,8 +124,8 @@ export function nowCard(cx: Cx) {
             const W = Math.ceil((nm.length * 7.4 + 22) / 7.5) * 7.5
             const src =
               `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="20" viewBox="0 0 ${W} 20">` +
-              `<path d="M14 1.5 H${W - 8} Q${W - 1.5} 1.5 ${W - 1.5} 8 V12 Q${W - 1.5} 18.5 ${W - 8} 18.5 H14 Q8 18.5 8 13 L1.5 14 L8 8.5 Q8 1.5 14 1.5 Z" fill="#232323" stroke="#e6d3a3" stroke-width="1.2" stroke-linejoin="round"/>` +
-              `<text x="${W / 2 + 3}" y="14" text-anchor="middle" font-size="11.5" font-weight="600" font-family="${FONT}" fill="#e6d3a3">${esc(nm)}</text></svg>`
+              `<path d="M14 1.5 H${W - 8} Q${W - 1.5} 1.5 ${W - 1.5} 8 V12 Q${W - 1.5} 18.5 ${W - 8} 18.5 H14 Q8 18.5 8 13 L1.5 14 L8 8.5 Q8 1.5 14 1.5 Z" fill="#e6d3a3" stroke="#c9ad6a" stroke-width="1.2" stroke-linejoin="round"/>` +
+              `<text x="${W / 2 + 3}" y="14" text-anchor="middle" font-size="11.5" font-weight="600" font-family="${FONT}" fill="#2a2218">${esc(nm)}</text></svg>`
             return <Svg key="now-name" source={src} alt={nm} width={W} height={20} />
           })()
         : null,
@@ -132,12 +139,16 @@ export function nowCard(cx: Cx) {
   if (c) {
     const LIMIT_NAME: Record<string, string> = { five_hour: '5-hour', seven_day: 'Weekly', seven_day_opus: 'Weekly Opus', seven_day_sonnet: 'Weekly Sonnet', seven_day_fable: 'Weekly Fable', spend_limit: 'Spend' }
     const tiles: any[] = []
+    tileList = tiles
     tiles.push(Tile('now-tile-session', 'Session', `$${c.usd.toFixed(2)} est.`, [dur(Date.now() - c.startedAt), c.plan].filter(Boolean).join(' · ')))
     for (const l of c.limits ?? []) {
       // The weekly Fable limit shows only once it runs low (the warning level).
       if (l.kind === 'seven_day_fable' && l.pct < FABLE_SHOWN_AT) continue
       const reset = l.resetsAt ? new Date(l.resetsAt) : null
-      const sub = reset ? (reset.getTime() - Date.now() < 86400000 ? `resets ${hm(reset.getTime())}` : `resets ${reset.toLocaleDateString('en-GB', { weekday: 'short' })} ${hm(reset.getTime())}`) : ''
+      // The terminal's tiles are a few cells wide: the day alone says a reset is days away.
+      const day = reset ? `${reset.toLocaleDateString('en-GB', { weekday: 'short' })} ${hm(reset.getTime())}` : ''
+      // the day too when it is not today, as the band says it
+      const sub = reset ? (reset.toDateString() === new Date().toDateString() ? `resets ${hm(reset.getTime())}` : cx.term ? day : `resets ${day}`) : ''
       tiles.push(Tile(`now-tile-${l.kind}`, LIMIT_NAME[l.kind] ?? l.kind.replace(/_/g, ' '), `${Math.round(l.pct)}% used`, sub, l.pct >= 90 ? 'error' : l.pct >= 70 ? 'warning' : undefined))
     }
     // Enterprise spend or extra usage: the month's spend against the org's limit
@@ -145,7 +156,7 @@ export function nowCard(cx: Cx) {
     if (ex && (ex.enabled || ex.used != null)) {
       const pct = ex.pct != null ? Math.round(ex.pct) : ex.limit ? Math.round(((ex.used ?? 0) / ex.limit) * 100) : null
       const value = ex.used != null ? (ex.limit ? `${money(ex.used, ex.currency)} of ${money(ex.limit, ex.currency)}` : money(ex.used, ex.currency)) : pct != null ? `${pct}% used` : 'on'
-      tiles.push(Tile('now-tile-extra', /enterprise/i.test(c.plan ?? '') ? 'Monthly spend' : 'Extra usage', value, pct != null ? `${pct}% of the month\u2019s limit` : 'this month', pct != null && pct >= 90 ? 'error' : pct != null && pct >= 70 ? 'warning' : undefined))
+      tiles.push(Tile('now-tile-extra', /enterprise/i.test(c.plan ?? '') ? 'Monthly spend' : 'Extra usage', value, pct != null ? (cx.term ? `${pct}% of month` : `${pct}% of the month\u2019s limit`) : 'this month', pct != null && pct >= 90 ? 'error' : pct != null && pct >= 70 ? 'warning' : undefined))
     }
     // Hexa takes the first tile; idle after a quiet minute, asleep after ten.
     const md0 = cx.world.mood
@@ -166,10 +177,11 @@ export function nowCard(cx: Cx) {
       ...liveAg.map(a => ({ kind: 'agent' as const, ...(a.kind ? { tool: a.kind } : {}) })),
       ...workingKids.map((k: any) => ({ kind: 'session' as const, ...(k.kind ? { tool: k.kind } : {}) })),
     ]
+    mood = petState
     const sisters = petState === 'agents' ? sistersSvg(sisterList, LOGOS) : null
     const intro = !dw && Date.now() - loadedAt < INTRO_MS
     nowRows.push(
-      <Box key="now-tiles" position="relative" {...BOX.section} flexDirection="row" paddingTop={avatarOn ? "sm" : 0}>
+      <Box key="now-tiles" position="relative" {...BOX.section} {...(cx.term ? { columnGap: 2 } : {})} flexDirection="row" paddingTop={avatarOn ? "sm" : 0}>
         {/* The avatar is larger than its tile and rises above it. */}
         {avatarOn && PET.idle ? (
             <Box key="now-pet" position="relative" width={13} height={3} {...BOX.fixed} backgroundColor={LOOK.inset}>
@@ -199,12 +211,12 @@ export function nowCard(cx: Cx) {
   const said = (key: string, text: string, color: string, act?: { label: string; press: (p?: any) => any }) => (
     <Box key={`${key}-l`} flexDirection="row" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
       <Box key={`${key}-x`} flexShrink={1} minWidth={0}><Text size="footnote" color={color as any} wrap="truncate-end">{text}</Text></Box>
-      {act ? <Button key={`${key}-b`} plain hover={LOOK.noChip} onPress={act.press}>{act.label}</Button> : null}
+      {act ? <Button key={`${key}-b`} plain hover={LOOK.noChip} onPress={act.press}>{cx.Press(act.label)}</Button> : null}
     </Box>
   )
   if (newer)
     nowRows.push(
-      Row('now-new', [said('now-new', `Hexa ${newer} is ready`, 'success', { label: 'reload', press: cx.act.reload })], { hover: false }),
+      Row('now-new', [cx.Glyph('now-new-g', 'update'), said('now-new', `Hexa ${newer} is ready`, 'success', { label: 'reload', press: cx.act.reload })], { hover: false }),
     )
   // A newer version in its marketplace (update.ts): one press puts it in, its step in the line, and once installed
   // /reload-plugins waits in the prompt box for the person's Enter.
@@ -212,9 +224,10 @@ export function nowCard(cx: Cx) {
     const step = cx.world.updateStep
     nowRows.push(
       Row('now-upd', [
+        cx.Glyph('now-upd-g', 'update'),
         cx.world.updating ? (
           <Box key="now-upd-i" flexDirection="row" alignItems="center" columnGap={1}>
-            {S('now-upd-s', V7_SPIN, 14, 14, 'updating')}
+            {cx.Spin('now-upd-s', V7_SPIN, 'updating')}
             <Text size="footnote" color="inactive">{`Updating Hexa to ${update} · installing…`}</Text>
           </Box>
         ) : step === 'installed' ? (
@@ -238,7 +251,7 @@ export function nowCard(cx: Cx) {
   }
   if (pl.length && Svg && !freshAsk) {
     const pct = Math.round((doneN / pl.length) * WIDE_VW)
-    const bar = wideSvg(8, `<rect x="0" y="2" width="${WIDE_VW}" height="4" fill="#303030"/><rect x="0" y="2" width="${pct}" height="4" fill="${cur ? '#d97757' : doneN === pl.length ? '#62c073' : '#8a8a8a'}"/>`)
+    const bar = wideSvg(8, `<rect x="0" y="2" width="${WIDE_VW}" height="4" fill="${LOOK.track}"/><rect x="0" y="2" width="${pct}" height="4" fill="${cur ? '#d97757' : doneN === pl.length ? '#62c073' : '#8a8a8a'}"/>`)
     nowRows.push(
       Row('now-bar', [
         <Box key="now-bar-b" {...BOX.fill}>
@@ -249,7 +262,7 @@ export function nowCard(cx: Cx) {
   }
   nowRows.push(
     Row('now-s', [
-      Col('now-sg', 2, cur ? S('now-spin', V7_SPIN, 14, 14, 'running') : S('now-pause', freshAsk ? V7_SPIN : pl.length && doneN === pl.length ? CHECK : PAUSE, 14, 14, stepText)),
+      Col('now-sg', 2, cur ? cx.Spin('now-spin', V7_SPIN, 'running') : freshAsk ? cx.Spin('now-pause', V7_SPIN, stepText) : pl.length && doneN === pl.length ? (cx.term ? cx.StatusCircle('now-pause', 'success') : S('now-pause', CHECK, 14, 14, stepText)) : pl.length || !cx.term ? cx.Pause('now-pause', PAUSE, stepText) : cx.StatusCircle('now-pause', 'none')),
       Flex('now-sf', T('now-st', stepText, { color: 'inactive' })),
       pl.length && !freshAsk ? T('now-sn', `step ${cur ? pl.indexOf(cur) + 1 : doneN} of ${pl.length}`, { size: 'footnote', color: 'subtle', tabular: true }) : null,
     ], { hover: false }),
@@ -258,7 +271,7 @@ export function nowCard(cx: Cx) {
     nowRows.push(
       // Same inset and fill as the tiles above, so the card has one left edge.
       <Box key="now-a" {...BOX.section} paddingTop={LOOK.air}>
-        <Box key="now-a-in" {...BOX.inset} flexDirection="row">
+        <Box key="now-a-in" {...BOX.inset} {...(cx.term ? { paddingX: 0 } : {})} flexDirection="row">
           {Col('now-ab', 2, S('now-bub', V7_SPEECH, 14, 14, 'ask'))}
           <Box key="now-ab2" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="column">
             <Text size="footnote" color="subtle" tabular>
@@ -282,9 +295,71 @@ export function nowCard(cx: Cx) {
     nowRows.push(
       Row('now-demo', [T('now-demo-t', `Demo ${cx.demo.index + 1}/${cx.demo.count}${cx.demo.held ? ' held' : ''} · ${cx.demo.name} · /hexa demo stops it`, { size: 'footnote', color: 'warning' })], { hover: false }),
     )
+  // On the terminal, with Anime extras on, she sits left of the Now card's rows: an Image of her as coloured ASCII art
+  // where the terminal draws pixels (kitty, Ghostty, iTerm2), in a box of 32 x 16 cells, else her picture in half-block
+  // pixels (a Raster), 40 x 20 cells where the card has room, else 32 x 16. With her sisters, her own
+  // delegating face (their group picture cropped to a face shows pieces of several).
+  const face = /^agents/.test(mood ?? '') ? 'delegating' : mood ?? 'idle'
+  const faceColor = /^prod/.test(face) ? (face === 'prod' ? 'error' : 'warning') : 'claude'
+  const herOn = cx.term && cx.world.settings.showAvatar
+  // the setting: auto (40 x 20 only in a wide card), large (40 x 20 where it fits), small (32 x 16), face (none)
+  const pick = cx.world.settings.cliAvatar || 'auto'
+  const sizes = pick === 'face' ? [] : pick === 'small' ? [32] : CELL_SIZES
+  // the card's inner width each size needs beside her rows (measured: the text column 2 cells after her, at least 36)
+  const roomFor = (n: number) => cx.innerCols >= (n === 32 ? 70 : pick === 'auto' ? 94 : 84)
+  const png = herOn && pick !== 'face' && PIXELS_OK && cx.Image ? PIXELS[face] ?? PIXELS.idle : undefined
+  // the tool she is on, as on the desktop: not while idle or asleep, gone a minute after the last call
+  const md = cx.world.mood
+  const toolNow = md.tool && !['idle', 'sleeping'].includes(face) && Date.now() - (md.at || 0) < 60_000 ? md.tool : ''
+  const icon = toolNow ? glyphOf(toolNow, true) : null
+  const tag = toolNow ? { text: cx.world.settings.nerdFont && icon ? `${icon.ch} ${toolNow}` : toolNow, color: icon?.color } : null
+  // the largest size whose box and the rows beside it fit the card, for the picture of pixels and the cells alike
+  const size = herOn ? sizes.find(n => roomFor(n) && (png || CELLS[n]![face] || CELLS[n]!.idle)) : undefined
+  const grid = herOn && !png && cx.Raster && size ? CELLS[size]![face] ?? CELLS[size]!.idle : undefined
+  // the tag is painted into the cells; a picture of pixels cannot take it, so there it is the line under her
+  const her =
+    size && (png || grid) ? (
+      <Box key="now-her-p" {...BOX.fixed} paddingTop={1} flexDirection="column">
+        {png ? (
+          <cx.Image key="now-her-i" source={{ png }} columns={size} rows={size / 2} alt="Hexa" />
+        ) : (
+          <cx.Raster key="now-her-r" columns={grid!.columns} rows={grid!.rows} cells={tag ? withBadge(grid!, tag.text, tag.color) : grid!.cells} />
+        )}
+        {png && tag ? <Text key="now-her-tag" color={tag.color && /^#/.test(tag.color) ? tag.color : 'inactive'} wrap="truncate-end">{tag.text}</Text> : null}
+      </Box>
+    ) : null
+  // As on the desktop, she sits left of the card's rows, which make one column beside her: the title, the tiles two
+  // by two with a blank row between, then the plan, what was asked and her line; where the pane is too narrow for her
+  // box, her face alone under the title.
+  const pairs = (list: any[]) => list.reduce((acc: any[][], t, i) => (i % 2 ? acc[acc.length - 1]!.push(t) : acc.push([t]), acc), [])
+  const besideHer = (rows: any[]) =>
+    rows.map(r =>
+      (r?.key ?? r?.props?.key) === 'now-tiles' && tileList.length > 2
+        ? (
+            <Box key="now-tiles" flexDirection="column" rowGap={1} paddingTop={1} paddingLeft={1}>
+              {pairs(tileList).map((p, i) => (
+                <Box key={`now-tiles-${i}`} flexDirection="row" columnGap={2}>
+                  {p}
+                  {p.length < 2 ? <Box key={`now-tiles-${i}-e`} width={0} {...BOX.growCol} /> : null}
+                </Box>
+              ))}
+            </Box>
+          )
+        : r,
+    )
+  const withHer = (rows: any[]) =>
+    her
+      ? [
+          <Box key="now-her" flexDirection="row" columnGap={2} paddingLeft={1}>
+            {her}
+            <Box key="now-her-rows" {...BOX.growCol} marginLeft={-1}>{besideHer(rows)}</Box>
+          </Box>,
+        ]
+      : rows
+  if (herOn && !her) nowRows.splice(1, 0, Row('now-face', [T('now-face-k', FACES[face] ?? FACES.idle!, { color: faceColor })], { hover: false }))
   blocks.push([
     <Box key="c-now-w" position="relative" flexDirection="column">
-      {Card('c-now', isOpen('card-now', true) ? nowRows : nowRows.slice(0, 1))}
+      {Card('c-now', isOpen('card-now', true) ? withHer(nowRows) : nowRows.slice(0, 1))}
       {/* drawn after the card, so it sits over the rows under the tiles */}
       {isOpen('card-now', true) && avatarOn ? prodDialog : null}
     </Box>,
