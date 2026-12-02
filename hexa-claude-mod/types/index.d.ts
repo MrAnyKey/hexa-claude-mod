@@ -275,6 +275,8 @@ declare module 'claude-code' {
       layout: Shaped<{ layout: SpLayout; path: string; problems: string[]; mtime: number }>
       // The pane themes in ~/.hexa/themes, what was wrong there, and the folder's names and times last read.
       themes: Shaped<{ list: SpTheme[]; problems: string[]; dir: string; sig: string }>
+      // A person's own art in ~/.hexa/avatars (config/avatars.ts): each folder's id, name, moods and what was wrong.
+      avatars: Shaped<{ list: { id: string; name: string; moods: string[]; problems: string[]; stamp: string }[]; problems: string[]; dir: string; sig: string }>
       // Extensions' own data: extension id → key → one read (items.ts).
       items: Shaped<SpItems>
     }

@@ -1,6 +1,7 @@
 import { readMood, updateMood, updateSpeak, updateLive } from '../engine/state'
 import { mcpBadge, shellBadge } from '../ext'
 import { OPT } from '../shared/opts'
+import { avatarsDir, ownAvatarOf, readAvatars } from '../config/avatars'
 import { shellSteps } from '../shared/shell'
 
 // What she says. With Anime extras on it is her cloud (while her speech is on); with them off the Now card shows it as
@@ -153,9 +154,75 @@ export function petSvg(state: string, uris: string[]): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96"><g>${bob}${body}</g></svg>`
 }
 
-export async function loadPet($: any) {
-  if (PET.idle) return
+// Whose art the maps above hold: '' for Hexa's (the plugin's frames), else a folder of ~/.hexa/avatars (config/avatars.ts),
+// picked in Settings → Avatar art. Own art has its own name (OWN_NAME, '' for none: Hexa's name stays hers) and no
+// picture in the terminal: Hexa's cells and pixels are hers alone.
+export let ART = ''
+export let OWN_ART = false
+export let OWN_NAME = ''
+// The name the avatar goes by: Hexa's, the own art's, or none.
+export const avatarName = () => (OWN_ART ? OWN_NAME : 'Hexa')
+
+// A data URI's type by the file's extension.
+const MIME: Record<string, string> = { webp: 'image/webp', png: 'image/png' }
+// The pane takes at most 131072 characters per Svg: a mood's frames beyond that are thinned, every other one.
+const FIT = 120_000
+const clearArt = () => {
+  for (const m of [PET, FIRST, URIS]) for (const k of Object.keys(m)) delete m[k]
+  ANCHORS = null
+}
+
+async function loadOwn($: any, id: string, name: string) {
+  clearArt()
+  const dir = `${await avatarsDir($)}/${id}`
+  const names: string[] = ((await $.fs.list(dir).catch(() => [])) as any[]).map(f => String(f.name))
+  for (const st of PET_STATES) {
+    const files = names
+      .map(n => ({ n, m: /^(.+)-(\d+)\.(webp|png)$/.exec(n) }))
+      .filter(x => x.m && x.m[1] === st && Number(x.m[2]) > 0)
+      .sort((a, b) => Number(a.m![2]) - Number(b.m![2]))
+    let uris: string[] = []
+    for (const { n, m } of files) {
+      const r = await $.fs.read(`${dir}/${n}`, { as: 'bytes' }).catch(() => null)
+      if (r?.base64) uris.push(`data:${MIME[m![3]!]};base64,${r.base64}`)
+    }
+    while (uris.length > 1 && uris.reduce((k, u) => k + u.length, 0) > FIT) uris = uris.filter((_, i) => i % 2 === 0)
+    if (uris.length && uris[0]!.length <= FIT) {
+      PET[st] = petSvg(st, uris)
+      FIRST[st] = uris[0]!
+      URIS[st] = uris
+    }
+  }
+  // no idle frames: the first mood there stands in
+  const first = PET_STATES.find(st => PET[st])
+  if (!PET.idle && first) {
+    PET.idle = PET[first]!
+    FIRST.idle = FIRST[first]!
+    URIS.idle = URIS[first]!
+  }
+  OWN_ART = true
+  OWN_NAME = name
+}
+
+// Whether it (re)loaded the frames: the art Settings picks changed, or its folder did.
+export async function loadPet($: any): Promise<boolean> {
+  // Hexa's, already loaded and no own art picked: nothing to read (the band calls this on every draw)
+  if (PET.idle && !OWN_ART && !OPT.avatarArt) return false
+  // the art Settings picks, while its folder is still there; else Hexa's
+  const own = OPT.avatarArt ? ownAvatarOf((await readAvatars($).catch(() => null))?.list, OPT.avatarArt) : null
+  const want = own ? `${own.id}:${own.name}:${own.stamp}` : ''
+  // loaded already; own art whose frames all failed (too big) is not read again until its folder changes
+  if (ART === want && (own || PET.idle)) return false
   petLoading ??= (async () => {
+    if (own) {
+      await loadOwn($, own.id, own.name)
+      ART = want
+      return
+    }
+    if (OWN_ART) clearArt()
+    OWN_ART = false
+    OWN_NAME = ''
+    ART = ''
     const dir = `${$.plugin.root}/${FRAMES_DIR}`
     const names: string[] = ((await $.fs.list(dir).catch(() => [])) as any[]).map(f => String(f.name))
     for (const st of PET_STATES) {
@@ -191,6 +258,7 @@ export async function loadPet($: any) {
     } catch {}
   })().finally(() => (petLoading = null))
   await petLoading
+  return true
 }
 
 export async function showPet($: any) {
@@ -251,7 +319,8 @@ let sisterMemo: { key: string; svg: string } | null = null
 // The avatar with her sisters: a soft rim light behind each (by kind), the frames, a badge by each sister's head.
 export function sistersSvg(helpers: SisterOf[], logos: Record<string, string>): string | null {
   const pick = sisterSet(helpers.length)
-  if (!pick) return null
+  // the sisters are Hexa's: own art shows its own agents frames, if any, with no sisters around
+  if (!pick || OWN_ART) return null
   const shown = helpers.slice(0, pick.slots)
   const key = JSON.stringify([pick.set, shown, !!ANCHORS])
   if (sisterMemo?.key === key) return sisterMemo.svg

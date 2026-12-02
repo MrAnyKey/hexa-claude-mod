@@ -5,6 +5,8 @@ import { readAccess, readAwsProfiles, readCommitPipe, readCost, readItems, readF
 import { readCreative } from '../ext/core/creative/renders'
 import { DEFAULT_LAYOUT, readLayout } from '../config/layout'
 import { readThemes } from '../config/themes'
+import { readAvatars } from '../config/avatars'
+import type { OwnAvatar } from '../config/avatars'
 import type { PaneTheme } from '../config/themes'
 import { OPT } from '../shared/opts'
 import { readRisks } from '../warn/risk'
@@ -16,7 +18,7 @@ import type { DemoScene } from './demo'
 // /hexa demo runs, the scenario's made-up one (demoWorld): the cards never ask which, so nothing of the session can
 // show in a recording, and a new piece of state is wired here once.
 
-export type Settings = { showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string; paneTheme: string }
+export type Settings = { showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string; paneTheme: string; avatarArt: string }
 export type World = {
   targets: MrTarget[]
   snaps: Record<string, MrSnapshot>
@@ -40,6 +42,8 @@ export type World = {
   layout: SpLayout
   // The pane themes in ~/.hexa/themes (config/themes.ts), for Settings and the picked one.
   themes: PaneTheme[]
+  // A person's own art in ~/.hexa/avatars (config/avatars.ts), for Settings.
+  avatars: OwnAvatar[]
   live: SpLive
   // Extensions' own data, by extension and key (items.ts).
   items: Record<string, Record<string, SpItem>>
@@ -64,13 +68,14 @@ export async function readWorld($: any): Promise<World> {
   const [targets, snaps, links, tickets, ticketOrder, access, aws, used, cost, plan, made, focus, commit, folds] = await Promise.all([
     readTargets($), readSnapshots($), readLinks($), readTickets($), readTicketOrder($), readAccess($), readAwsProfiles($), readUsed($), readCost($), readPlan($), readMade($), readFocus($), readCommitPipe($), readFold($),
   ])
-  const [creative, agents, kids, risks, tokens, subs, layout, live, mood, speak, recaps, items] = await Promise.all([
-    readCreative($), readAgents($), readKids($), readRisks($), readTokens($), readSubs($), readLayout($), readLive($), readMood($), readSpeak($), readRecaps($), readItems($),
+  const [creative, agents, kids, risks, tokens, subs, layout, live, mood, speak, recaps, items, themesRead, avatarsRead] = await Promise.all([
+    readCreative($), readAgents($), readKids($), readRisks($), readTokens($), readSubs($), readLayout($), readLive($), readMood($), readSpeak($), readRecaps($), readItems($), readThemes($), readAvatars($),
   ])
-  const themes = (await readThemes($)).list
+  const themes = themesRead.list
+  const avatars = avatarsRead.list
   const own: World = {
     targets, snaps, links, tickets, ticketOrder, access, aws, used, cost, plan, made, focus, commit, creative, agents, kids, risks, tokens, subs,
-    layout: layout.layout, themes, live, items, folds, mood, speak, recaps, update: live.update, updating: !!live.updating, updateStep: live.updateStep ?? '', channel: live.channel ?? '', settings: { ...OPT }, demo: null,
+    layout: layout.layout, themes, avatars, live, items, folds, mood, speak, recaps, update: live.update, updating: !!live.updating, updateStep: live.updateStep ?? '', channel: live.channel ?? '', settings: { ...OPT }, demo: null,
   }
   const scene = demoScene()
   return scene ? demoWorld(scene, own) : own
@@ -86,13 +91,14 @@ export function demoWorld(scene: NonNullable<ReturnType<typeof demoScene>>, own:
     tokens: tokens ?? { input: 12_000, cacheWrite: 380_000, cacheRead: 9_400_000, output: 160_000 },
     layout: DEFAULT_LAYOUT,
     themes: own.themes,
+    avatars: own.avatars,
     live: own.live,
     // The scenario's, never the session's: nothing an extension read shows in a recording.
     items: items ?? {},
     folds: { ...own.folds, ...open },
     recaps: [],
     // the scenario's switches, in the account's own pane theme
-    settings: settings ? { ...settings, paneTheme: own.settings.paneTheme } : own.settings,
+    settings: settings ? { ...settings, paneTheme: own.settings.paneTheme, avatarArt: own.settings.avatarArt } : own.settings,
     demo: scene,
   }
 }
