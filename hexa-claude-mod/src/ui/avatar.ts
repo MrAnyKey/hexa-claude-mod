@@ -77,7 +77,7 @@ const FADE = 0.28
 const FRAMES_DIR = 'art/frames'
 
 export const URIS: Record<string, string[]> = {}
-// Her picture for the terminals that draw pixels, per mood: the cells' pixel art at twice the detail, 80 x 80 (art/pixels,
+// Her picture for the terminals that draw pixels, per mood: the cells' pixel art at twice the detail, 80 x 96 (art/pixels,
 // made by art/scripts/half_cells.py --png), in the box the card has room for.
 export const PIXELS: Record<string, string> = {}
 // Where the terminal draws no pictures, her picture in half-block pixels with her eyes enlarged, a Raster per size

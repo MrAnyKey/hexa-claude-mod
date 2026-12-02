@@ -294,7 +294,7 @@ export function nowCard(cx: Cx) {
     nowRows.push(
       Row('now-demo', [T('now-demo-t', `Demo ${cx.demo.index + 1}/${cx.demo.count}${cx.demo.held ? ' held' : ''} · ${cx.demo.name} · /hexa demo stops it`, { size: 'footnote', color: 'warning' })], { hover: false }),
     )
-  // On the terminal, with Anime extras on, she sits left of the Now card's rows: an Image of her pixel art at 80 x 80
+  // On the terminal, with Anime extras on, she sits left of the Now card's rows: an Image of her pixel art at 80 x 96
   // where the terminal draws pixels (kitty, Ghostty, iTerm2), else the same art in half-block pixels (a Raster); either
   // way 40 x 20 cells where the card has room, else 32 x 16 (Settings → Avatar size). With her sisters, her own
   // delegating face (their group picture cropped to a face shows pieces of several).
