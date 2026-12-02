@@ -14,7 +14,7 @@ import type { DemoScene } from './demo'
 // /hexa demo runs, the scenario's made-up one (demoWorld): the cards never ask which, so nothing of the session can
 // show in a recording, and a new piece of state is wired here once.
 
-export type Settings = { showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean }
+export type Settings = { showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string }
 export type World = {
   targets: MrTarget[]
   snaps: Record<string, MrSnapshot>
@@ -53,7 +53,7 @@ export type World = {
   channel: string
   settings: Settings
   // The scenario this is, while the demo runs.
-  demo: (DemoScene & { index: number; count: number; held: boolean }) | null
+  demo: (DemoScene & { index: number; count: number; held: boolean; since: number }) | null
 }
 
 export async function readWorld($: any): Promise<World> {

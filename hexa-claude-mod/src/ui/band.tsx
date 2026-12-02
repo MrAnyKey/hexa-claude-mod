@@ -8,10 +8,10 @@ import { hotRisk } from '../warn/risk'
 import { kubeLately, prodInfo } from '../warn/prod'
 import { workItems } from '../shared/view'
 import { keyOf, refOf } from '../ext/core/git/refs'
-import { BAND, bandLine, capRows } from '../shared/band'
+import { BAND, bandLine, capRows, resetText } from '../shared/band'
 import type { BandHelper, BandInput, BandLine } from '../shared/band'
 import { ago } from './draw'
-import { LOOK, paneUi, plain } from '../pane/ui'
+import { LOOK, forTerminal, paneUi, plain } from '../pane/ui'
 import { agSpin, agentMeta, agentNow, agentTitle } from '../pane/agents'
 import { openAgent, openSession, toast } from '../pane/actions'
 import { CHILD_GLYPH } from '../pane/creative'
@@ -78,7 +78,7 @@ function lightSvg(l: BandLine, face?: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">${body}</svg>`
 }
 const meterSvg = (frac: number, color: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="75" height="6" viewBox="0 0 75 6"><rect width="75" height="6" rx="3" fill="#2f2f2f"/><rect width="${Math.max(6, Math.round(75 * frac))}" height="6" rx="3" fill="${color}"/></svg>`
+  `<svg xmlns="http://www.w3.org/2000/svg" width="75" height="6" viewBox="0 0 75 6"><rect width="75" height="6" rx="3" fill="rgba(127,127,127,0.3)"/><rect width="${Math.max(6, Math.round(75 * frac))}" height="6" rx="3" fill="${color}"/></svg>`
 
 export async function bandHook($: any, e: any, next: any) {
   if (!RUNNING || e.props?.hasSurvey) return next(e)
@@ -118,10 +118,7 @@ export async function bandHook($: any, e: any, next: any) {
     else if (it.mr && sn?.pipelineStatus === 'failed') failed.push({ what: 'Pipeline', subject: [`${it.mr.project.split('/').pop()} ${refOf(it.mr)}`, job(sn.jobs)].filter(Boolean).join(' · ') })
   }
   const lim = (w.cost?.limits ?? []).filter(l => l.kind === 'five_hour' || l.kind === 'seven_day').sort((a, b) => b.pct - a.pct)[0]
-  const reset = (iso?: string) => {
-    const t = iso ? Date.parse(iso) : NaN
-    return Number.isFinite(t) ? `resets ${new Date(t).toTimeString().slice(0, 5)}` : ''
-  }
+  const reset = (iso?: string) => resetText(iso, now)
   const fin = finished && now - finished.at < DONE_HOLD_MS && lv.bandShown !== finished.at ? finished : null
   if (fin) dropFinish($, fin.at).catch(() => {})
   const line = bandLine({
@@ -166,7 +163,7 @@ export async function bandHook($: any, e: any, next: any) {
   const face = anime ? (URIS[MOOD[line.kind] ?? 'idle'] ?? URIS.idle)?.[0] : undefined
   // A helper's row is the pane's Agents & sessions card row folded onto one line (one style for
   // the same helper wherever it shows): the card's mark, its title with what it does now after it, and its cells.
-  const ui = paneUi($.ui.resolve(e), { defaults: {}, isOpen: () => false, flip: () => {} } as any)
+  const ui = paneUi($.ui.resolve(e), { defaults: {}, isOpen: () => false, flip: () => {} } as any, e.surface === 'terminal', w.settings.nerdFont)
   // Rows here take air above only (`more`): the band is capped at `maxRows` (about 280 px in a desktop window), and the
   // card's full air pushed the line out of it (live, with the room above "5 helpers").
   // An agent's title is a press where the surface has a main view; a session's opens it from the app's deep link.
@@ -183,7 +180,7 @@ export async function bandHook($: any, e: any, next: any) {
           const k = `band-a${n}`
           const now = agentNow(a)
           const meta = agentMeta(a)
-          return one(k, a.status === 'running' ? ui.S(`${k}-sp`, agSpin(), 14, 14, 'running') : ui.StatusCircle(`${k}-st`, 'pending'), agentTitle({ Button, T: ui.T }, k, plain(a.description) || a.type || 'agent', e.surface === 'desktop' ? null : () => (w.demo ? toast($, `In a real session this shows "${plain(a.description) || a.type}"'s transcript.`) : openAgent($, a.id, plain(a.description) || a.type || 'agent'))), now.detail, 'inactive', [
+          return one(k, a.status === 'running' ? ui.Spin(`${k}-sp`, agSpin(), 'running') : ui.StatusCircle(`${k}-st`, 'pending'), agentTitle({ Button, T: ui.T }, k, plain(a.description) || a.type || 'agent', e.surface === 'desktop' ? null : () => (w.demo ? toast($, `In a real session this shows "${plain(a.description) || a.type}"'s transcript.`) : openAgent($, a.id, plain(a.description) || a.type || 'agent'))), now.detail, 'inactive', [
             meta ? <Box key={`${k}-me`} flexShrink={0}>{ui.T(`${k}-mt`, meta, { size: 'footnote', color: 'subtle' })}</Box> : null,
             now.ctx ? <Box key={`${k}-c`} flexShrink={0}>{ui.T(`${k}-ct`, now.ctx.text, { size: 'footnote', tabular: true, color: now.ctx.tone })}</Box> : null,
             ui.Age(`${k}-ag`, ago(a.startTime)),
@@ -192,7 +189,7 @@ export async function bandHook($: any, e: any, next: any) {
         ...workingKids.map((s, n) => {
           const k = `band-s${n}`
           const detail = s.tool ? `${s.tool}${s.toolAt ? ` · ${ago(s.toolAt)}` : ''}` : ''
-          return one(k, ui.S(`${k}-sp`, agSpin(), 14, 14, 'working'), agentTitle({ Button, T: ui.T }, k, plain(s.title), s.local ? () => (w.demo ? toast($, `In a real session this opens "${plain(s.title)}".`) : openSession($, s.local!, plain(s.title))) : null), detail, 'inactive', [
+          return one(k, ui.Spin(`${k}-sp`, agSpin(), 'working'), agentTitle({ Button, T: ui.T }, k, plain(s.title), s.local ? () => (w.demo ? toast($, `In a real session this opens "${plain(s.title)}".`) : openSession($, s.local!, plain(s.title))) : null), detail, 'inactive', [
               <Box key={`${k}-g`} flexShrink={0}>{ui.S(`${k}-gi`, CHILD_GLYPH, 14, 14, 'child session')}</Box>,
               s.at ? ui.Age(`${k}-ag`, ago(s.at)) : null,
             ])
@@ -239,10 +236,10 @@ export async function bandHook($: any, e: any, next: any) {
   const head = (
     <Box key="band-head" flexDirection="row" alignItems="center" columnGap={1}>
       <Box key={`band-l-${line.kind}`} flexDirection="row" alignItems="center" columnGap={1} flexGrow={1} flexShrink={1} minWidth={0}>
-        {Svg ? <Svg key="band-light" source={lightSvg(line, face)} alt={line.word} width={20} height={20} /> : null}
+        {ui.term ? <Text key="band-light" color={line.color}>●</Text> : Svg ? <Svg key="band-light" source={lightSvg(line, face)} alt={line.word} width={20} height={20} /> : null}
         {/* The word never wraps: the subject gives way (live: "2 helpers" broke onto two lines). */}
         <Box key="band-word" flexShrink={0}><Text size="footnote" color={line.color} wrap="truncate-end">{line.word}</Text></Box>
-        {line.meter != null && Svg ? <Svg key="band-meter" source={meterSvg(line.meter, line.color)} alt={`${Math.round(line.meter * 100)}%`} width={75} height={6} /> : null}
+        {line.meter != null && Svg && !ui.term ? <Svg key="band-meter" source={meterSvg(line.meter, line.color)} alt={`${Math.round(line.meter * 100)}%`} width={75} height={6} /> : null}
         <Box key="band-s" flexGrow={1} flexShrink={1} minWidth={0}>
           <Text size="footnote" wrap="truncate-end">{unfolded && line.kind === 'helpers' ? [activeAgents.length ? `${activeAgents.length} running` : '', workingKids.length ? `${workingKids.length} working` : ''].filter(Boolean).join(' · ') : line.subject}</Text>
         </Box>
@@ -263,7 +260,7 @@ export async function bandHook($: any, e: any, next: any) {
       ) : null)}
     </Box>
   )
-  return (
+  const band = (
     // Unfolded, the line stands apart from the rows above it (more room above "5 helpers"). The room is under
     // the rows' box, not over the line: live, padding on the band's last box pushed the line out of the band's height.
     <Box key="band" flexDirection="column" paddingX={1}>
@@ -275,4 +272,5 @@ export async function bandHook($: any, e: any, next: any) {
       {head}
     </Box>
   )
+  return ui.term ? forTerminal(band) : band
 }

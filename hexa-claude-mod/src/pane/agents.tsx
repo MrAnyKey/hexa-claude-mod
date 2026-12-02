@@ -10,7 +10,7 @@ const SHOWN = 6
 
 // The plan's orange arc, turning: a running subagent (begun at the clock's phase, so a redraw doesn't jump it).
 export const agSpin = () =>
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#303030" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 8 8" to="360 8 8" dur="1s" begin="' + spinBegin(1000) + '" repeatCount="indefinite"/></path></svg>'
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="rgba(127,127,127,0.3)" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 8 8" to="360 8 8" dur="1s" begin="' + spinBegin(1000) + '" repeatCount="indefinite"/></path></svg>'
 
 // "48k", "1.2M"
 export const kTokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}k`)
@@ -61,7 +61,7 @@ export function kidNow(s: SpKid): { detail: string; tone: string } {
 }
 
 export function agentsCard(cx: Cx) {
-  const { ag, kids, Box, S, StatusCircle, Item, Col, Flex, T, Age, Row, Card, Header, blocks, act, Button, canView } = cx
+  const { ag, kids, Box, S, Spin, StatusCircle, Item, Col, Flex, T, Age, Row, Card, Header, blocks, act, Button, canView } = cx
   if (!ag.length && !kids.length) return
   // Live ones first, oldest first so their rows stay put; finished ones after, newest first.
   const live = ag.filter(a => !a.endedAt && LIVE.test(a.status)).sort((a, b) => a.startTime - b.startTime)
@@ -73,7 +73,7 @@ export function agentsCard(cx: Cx) {
     const k = `ag${i}`
     const isLive = i < live.length
     const mark =
-      isLive && a.status === 'running' ? S(`${k}-sp`, agSpin(), 14, 14, 'running')
+      isLive && a.status === 'running' ? Spin(`${k}-sp`, agSpin(), 'running')
       : isLive ? StatusCircle(`${k}-st`, a.status === 'idle' ? 'none' : 'pending')
       : StatusCircle(`${k}-st`, a.status === 'failed' ? 'failed' : a.status === 'killed' ? 'canceled' : 'success')
     const meta = agentMeta(a)
@@ -118,14 +118,14 @@ const KID_ORDER = { working: 0, waiting: 1, idle: 2 } as const
 // One row per child session (its title, the child glyph, how long since it last moved) and a line under it: the
 // tool it is on while it works, else the start of its last report.
 function kidRows(cx: Cx, after: boolean): { rows: any[]; right: string } {
-  const { kids, Box, S, StatusCircle, Item, Col, Flex, T, Age, Row, Button, act } = cx
+  const { kids, Box, S, Spin, StatusCircle, Item, Col, Flex, T, Age, Row, Button, act } = cx
   const rows: any[] = []
   if (!kids.length) return { rows, right: '' }
   const list = kids.map((k, i) => ({ k, i })).sort((a, b) => KID_ORDER[a.k.state] - KID_ORDER[b.k.state] || a.i - b.i).map(x => x.k)
   if (after) rows.push(Row('kd-gap', [Col('kd-gap-i', 2, null), T('kd-gap-t', 'Sessions', { size: 'footnote', color: 'subtle' })], { pad: 1, hover: false }))
   list.slice(0, KIDS_SHOWN).forEach((s, i) => {
     const k = `kd${i}`
-    const mark = s.state === 'working' ? S(`${k}-sp`, agSpin(), 14, 14, 'working') : StatusCircle(`${k}-st`, s.state === 'waiting' ? 'pending' : 'success')
+    const mark = s.state === 'working' ? Spin(`${k}-sp`, agSpin(), 'working') : StatusCircle(`${k}-st`, s.state === 'waiting' ? 'pending' : 'success')
     const { detail, tone } = kidNow(s)
     rows.push(...Item(k, [
       Col(`${k}-m`, 2, mark),

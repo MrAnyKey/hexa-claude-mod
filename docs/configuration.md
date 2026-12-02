@@ -25,6 +25,8 @@ accounts on one machine (a personal one and a company one in the desktop app) wo
 | Hexa name | Hexa | |
 | Channel | stable | stable (releases) or dev (every build to try); switches the installed copy, then `/reload-plugins` ([install.md](install.md#channels)) |
 | Update automatically | off | puts in a new version as soon as the marketplace has one |
+| Nerd Font icons (`nerdFont`) | off | in a terminal whose font is a Nerd Font (MesloLGS NF, Cascadia Code NF, JetBrains Mono NF...), the pane's icons come from it; shown in Settings in the terminal only (fonts: [install.md](install.md#requirements)) |
+| Avatar size (`cliAvatar`) | auto | with Anime extras on, her picture in a terminal: `auto` (40 x 20 cells in a wide Now card, else 32 x 16), `large` (40 x 20 where it fits), `small` (32 x 16), `face` (her face as a kaomoji only); shown in Settings in the terminal only |
 
 ## `~/.hexa`
 

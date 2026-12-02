@@ -4,6 +4,7 @@ import { OPT } from '../shared/opts'
 import { AVATAR } from '../account/settings'
 import { traceLine } from './memo'
 import { run } from '../engine/io'
+import { isWebAddress, isWindows, openArgs } from '../shared/urls'
 import { askReload } from '../config/update'
 
 // What a press in the pane does, where it needs `$`: function declarations the render's own closures call (cx.act in
@@ -86,6 +87,21 @@ export async function openSession($: any, local: string, title: string) {
     if (r.exitCode === 0) return
   }
   toast($, `Could not open "${title}"`)
+}
+
+// A link pressed on the terminal: the system opens it, as a hyperlink would where the terminal draws one (a terminal
+// that does not prints the address after the label). Only an http(s) address with no spaces or quotes, and handed to
+// the opener as one argument with no shell (`rundll32` on Windows: `start` would read an `&` as a new command).
+export async function openUrl($: any, url: string) {
+  if (!isWebAddress(url)) return toast($, 'Not a web address')
+  // Windows by its own variable (a UNC or /c/... plugin path hides the drive letter), or by a drive-letter path
+  const os = String((await Promise.resolve().then(() => $.env.get('OS')).catch(() => '')) || '')
+  const tries = openArgs(url, isWindows(os, String($.plugin.root ?? '')))
+  for (const argv of tries) {
+    const r = await run($, argv, 10_000).catch((err: unknown) => ({ exitCode: -1, stderr: String((err as Error)?.message ?? err) }))
+    if (r.exitCode === 0) return
+  }
+  toast($, 'Could not open the link')
 }
 
 // Switching her on: she plays her entrance and greets once she wakes, into "listening", not the mood from before.

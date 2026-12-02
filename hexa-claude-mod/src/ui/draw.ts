@@ -46,13 +46,13 @@ export const WIDE_VW = 1000
 export const wideSvg = (h: number, body: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDE_VW * 2}" height="${h}" viewBox="0 0 ${WIDE_VW} ${h}" preserveAspectRatio="none">${body}</svg>`
 // A divider across a card.
-export const ruleSvg = () => wideSvg(8, `<rect y="3.5" width="${WIDE_VW}" height="1" fill="#3a3a3a"/>`)
+export const ruleSvg = () => wideSvg(8, `<rect y="3.5" width="${WIDE_VW}" height="1" fill="rgba(127,127,127,0.3)"/>`)
 
 // "Ada L." for "Ada Lovelace": a person's name where a row has little room.
 export const shortName = (n: string) => `${n.split(/\s+/)[0]}${n.includes(' ') ? ` ${(n.split(/\s+/)[1] ?? '').slice(0, 1)}.` : ''}`
 
 export const clip =(t: string, n: number) => (t.length > n ? t.slice(0, Math.max(1, n - 1)) + '…' : t)
 
-export const V7_SPIN = `<svg ${NS} width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#303030" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round"/></svg>`
+export const V7_SPIN = `<svg ${NS} width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="rgba(127,127,127,0.3)" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round"/></svg>`
 
 export const V7_SPEECH = `<svg ${NS} width="14" height="14" viewBox="0 0 16 16"><path d="M3 4h10v6H8l-3 3v-3H3z" fill="none" stroke="#9a9a9a" stroke-width="1.4" stroke-linejoin="round"/></svg>`

@@ -77,7 +77,9 @@ export const PLAN_ICON = ic('<path d="M4 2.5h5.5L12 5v8.5H4z" fill="none" stroke
 // A job's state in the circles' vocabulary: an allowed failure warns, a job that runs (not one waiting) turns.
 export const jobState = (j: MrJob) => (j.status === 'failed' && j.allowFailure ? 'warning' : ACTIVE.test(j.status) && j.status !== 'pending' ? 'running' : j.status)
 // Outlined status circles, one vocabulary for every pipeline, job and check state. A running one turns.
-const CIRC: Record<string, string> = { success: '#62c073', failed: '#ef6a5f', running: '#4fc1c9', pending: '#e5a54b', manual: '#a985f0', warning: '#e5a54b', planned: '#a985f0', skipped: '#8a8a8a', canceled: '#8a8a8a', created: '#8a8a8a', none: '#8a8a8a' }
+export const CIRC: Record<string, string> = { success: '#62c073', failed: '#ef6a5f', running: '#4fc1c9', pending: '#e5a54b', manual: '#a985f0', warning: '#e5a54b', planned: '#a985f0', skipped: '#8a8a8a', canceled: '#8a8a8a', created: '#8a8a8a', none: '#8a8a8a' }
+// The same states as one terminal cell each.
+export const GLYPH: Record<string, string> = { success: '✓', failed: '✗', running: '●', pending: '‖', manual: '▸', warning: '!', planned: '~', skipped: '»', canceled: '⊘', created: '○', none: '○' }
 export function statusCircleSrc(st: string): string {
   const c = CIRC[st] ?? CIRC.none!
   const line = (d: string) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`

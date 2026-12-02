@@ -15,6 +15,6 @@ export function nextVersion(v: string): string {
   const m = /^(\d+)\.(\d+)/.exec(v)
   return m ? `${m[1]}.${Number(m[2]) + 1}.0` : '1.0.0'
 }
-export function demoScene(): (DemoScene & { index: number; count: number; held: boolean }) | null { return null }
+export function demoScene(): (DemoScene & { index: number; count: number; held: boolean; since: number }) | null { return null }
 export async function demoTick(_$: any) {}
 export async function demoCommand(_$: any, _arg: string, _running: boolean): Promise<string | null> { return null }

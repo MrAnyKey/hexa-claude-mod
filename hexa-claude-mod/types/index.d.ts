@@ -203,7 +203,7 @@ export type SpLive = {
   asleep: boolean
   bandShown: number
   busyKids: boolean
-  opts: Record<string, boolean>
+  opts: Record<string, boolean | string>
   // The demo's scenario shown now ('' when it doesn't run): a new one redraws the pane.
   demo: string
   // When the Settings card asked "Close pane?".

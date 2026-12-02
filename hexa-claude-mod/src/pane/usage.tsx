@@ -11,6 +11,25 @@ import { BOX, LOOK } from './ui'
 // as tall in px.
 const CHART_ROWS = 5
 const PLOT_H = CHART_ROWS * 20
+// The chart on the terminal: one line of block glyphs, a cell per ten minutes.
+// It fills `cells`, each point as many cells as fit, with its last and highest $/h after it.
+const perHour = (v: number) => `$${v >= 10 ? Math.round(v) : v.toFixed(2)}/h`
+const sparkLabel = (ys: number[]) => `now ${perHour(ys[ys.length - 1] ?? 0)} · max ${perHour(Math.max(...ys))}`
+const sparkText = (ys: number[], cells: number) => {
+  if (cells < 1 || !ys.length) return ''
+  const top = Math.max(...ys) || 1
+  // fewer cells than points: each cell the highest of the points it stands for, so the line never runs past `cells`
+  const pts = ys.length > cells ? Array.from({ length: cells }, (_, i) => Math.max(...ys.slice(Math.floor((i * ys.length) / cells), Math.floor(((i + 1) * ys.length) / cells)))) : ys
+  const each = Math.max(1, Math.floor(cells / pts.length))
+  return pts.map(v => '▁▂▃▄▅▆▇█'[Math.min(7, Math.floor((v / top) * 8))]!.repeat(each)).join('')
+}
+// The terminal's chart line in `cols` cells: the line and its label, the label left out where the line would be shorter
+// than eight cells (the gap between them 2 cells).
+export function sparkLine(ys: number[], cols: number): { line: string; label: string } {
+  const label = sparkLabel(ys)
+  const room = cols - label.length - 2
+  return room >= 8 ? { line: sparkText(ys, room), label } : { line: sparkText(ys, cols), label: '' }
+}
 
 // Usage: where this session's money and tokens go. Five cards: the summary (cost, cache hit, context, cost per hour
 // over the last hours), where the money went (the session's own thread and each subagent, biggest first, as one
@@ -24,7 +43,7 @@ const BAR = ['#6a8ff0', '#e5a54b', '#4fc1c9', '#a985f0', '#8a8a8a', '#c4c4c4']
 // A hint's colour by what it is about: the cache amber, the model blue, loops teal, spend while away grey (no red:
 // a hint is advice, not a failure).
 const HINT: Record<HintKind, string> = { cache: '#e5a54b', huge: '#e5a54b', carried: '#e5a54b', switch: '#6a8ff0', subagent: '#6a8ff0', loop: '#4fc1c9', away: '#8a8a8a' }
-const TOKEN = { cacheRead: '#62c073', cacheWrite: '#e5a54b', input: '#6a8ff0', output: '#e6e6e6' }
+const TOKEN = { cacheRead: '#62c073', cacheWrite: '#e5a54b', input: '#6a8ff0', output: '#a0a0a0' }
 
 const kTok = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e7 ? `${Math.round(n / 1e6)}M` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : `${n}`)
 const money = (n: number) => (n >= 100 ? `$${n.toFixed(0)}` : `$${n.toFixed(2)}`)
@@ -52,7 +71,7 @@ export const stackSvg = (parts: { v: number; color: string }[]) => {
   shown.forEach((p, i) => {
     const pw = raw[i]! * scale
     rects.push(`<rect x="${x.toFixed(1)}" width="${pw.toFixed(1)}" height="8" fill="${p.color}"/>`)
-    if (i) seams.push(`<path d="M${x.toFixed(1)} 0V8" stroke="${LOOK.pane}" stroke-width="1" vector-effect="non-scaling-stroke"/>`)
+    if (i) seams.push(`<path d="M${x.toFixed(1)} 0V8" stroke="${LOOK.track}" stroke-width="1" vector-effect="non-scaling-stroke"/>`)
     x += pw
   })
   return wideSvg(8, rects.join('') + seams.join(''))
@@ -99,7 +118,7 @@ export const chartPlotSvg = (ys: number[]) => {
   const pts = ys.map((y, i) => [(i / Math.max(1, n - 1)) * WIDE_VW, plotY(y, max)] as const)
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ')
   const ns = 'vector-effect="non-scaling-stroke"'
-  const grid = [max, max / 2].map(v => `<path d="M0 ${plotY(v, max).toFixed(1)}H${WIDE_VW}" stroke="#3a3a3a" stroke-dasharray="3 3" ${ns}/>`).join('')
+  const grid = [max, max / 2].map(v => `<path d="M0 ${plotY(v, max).toFixed(1)}H${WIDE_VW}" stroke="rgba(127,127,127,0.35)" stroke-dasharray="3 3" ${ns}/>`).join('')
   return wideSvg(PLOT_H, `<rect width="${WIDE_VW}" height="${PLOT_BASE}" fill="${LOOK.inset}"/>${grid}<path d="${line} L${WIDE_VW} ${PLOT_BASE} L0 ${PLOT_BASE} Z" fill="#4fc1c9" fill-opacity="0.18"/><path d="${line}" fill="none" stroke="#4fc1c9" stroke-width="1.5" ${ns}/>`)
 }
 
@@ -245,10 +264,10 @@ export function usageCard(cx: Cx) {
     if (!tip) return null
     return (
       <Box position="absolute" {...place} {...(scope ? {} : { width: TIP_W })} display="none" hover={scope ? { scope, display: 'flex' } : { display: 'flex' }} flexDirection="column" rowGap={1} paddingX={1} paddingY={LOOK.air} backgroundColor={LOOK.raised}>
-        <Text key={`tip-${id}-s`} size="footnote" weight="semibold">{tip.short}</Text>
-        {tip.lines.map((l, n) => <Text key={`tip-${id}-l${n}`} size="footnote" color="subtle">{l}</Text>)}
+        <Text key={`tip-${id}-s`} size="footnote" weight="semibold" color={LOOK.tipText}>{tip.short}</Text>
+        {tip.lines.map((l, n) => <Text key={`tip-${id}-l${n}`} size="footnote" color={LOOK.tipDim}>{l}</Text>)}
         <Box flexDirection="column">
-          {tip.formula.map((l, n) => <Text key={`tip-${id}-f${n}`} size="footnote" mono color="subtle">{indent(l)}</Text>)}
+          {tip.formula.map((l, n) => <Text key={`tip-${id}-f${n}`} size="footnote" mono color={LOOK.tipDim}>{indent(l)}</Text>)}
         </Box>
       </Box>
     )
@@ -293,8 +312,8 @@ export function usageCard(cx: Cx) {
       <Box key={`${k}-a1`} width={ASK_W} flexShrink={0} flexDirection="row" justifyContent="flex-end"><Text size="footnote" color={GREEN}>{ASK_W >= 13 ? '✓ Asked' : '✓'}</Text></Box>
     ) : (
       <Box key={`${k}-a0`} width={ASK_W} flexShrink={0} flexDirection="row" justifyContent="flex-end">
-        <Button key={`${k}-askb`} plain dimColor hover={{ dimColor: false }} onPress={(press: any) => act.ask(key, title, prompt())(press)}>
-          {ASK_LABEL}
+        <Button key={`${k}-askb`} plain dimColor={!cx.term} hover={{ dimColor: false }} onPress={(press: any) => act.ask(key, title, prompt())(press)}>
+          {cx.Press(ASK_LABEL)}
         </Button>
       </Box>
     )
@@ -311,9 +330,9 @@ export function usageCard(cx: Cx) {
   const HintCard = (k: string, hint: Hint) => (
     // Its right edge on the item's right edge: past the ring are the row's padding, the Ask column and the item's padding.
     <Box position="absolute" bottom={1} right={-(ASK_W + 2)} width={TIP_W} display="none" hover={{ display: 'flex' }} flexDirection="column" rowGap={1} paddingX={1} paddingY={LOOK.air} backgroundColor={LOOK.raised}>
-      {hint.usd > 0 ? <Text key={`${k}-k1`} size="footnote" weight="semibold">{`${money(hint.usd)} · ${pct(hint.share)} of this session`}</Text> : null}
-      <Text key={`${k}-k2`} size="footnote" color="subtle">{`${hint.facts.charAt(0).toUpperCase()}${hint.facts.slice(1)}. ${hint.why}`}</Text>
-      {hint.fix ? <Text key={`${k}-k3`} size="footnote"><Text color="subtle">Fix  </Text><Text mono>{hint.fix.cmd}</Text><Text>{`  ${hint.fix.text}`}</Text></Text> : null}
+      {hint.usd > 0 ? <Text key={`${k}-k1`} size="footnote" weight="semibold" color={LOOK.tipText}>{`${money(hint.usd)} · ${pct(hint.share)} of this session`}</Text> : null}
+      <Text key={`${k}-k2`} size="footnote" color={LOOK.tipDim}>{`${hint.facts.charAt(0).toUpperCase()}${hint.facts.slice(1)}. ${hint.why}`}</Text>
+      {hint.fix ? <Text key={`${k}-k3`} size="footnote" color={LOOK.tipText}><Text color={LOOK.tipDim}>Fix  </Text><Text mono>{hint.fix.cmd}</Text><Text>{`  ${hint.fix.text}`}</Text></Text> : null}
     </Box>
   )
   // Claude's own figure (/cost). It counts the engine's current process only; the rows below price every reply.
@@ -349,7 +368,7 @@ export function usageCard(cx: Cx) {
       return (
         <Box key={`us-sp-b${i}`} position="absolute" top={0} left={LOOK.gutter + left} width={width} height={CHART_ROWS} hover={{ backgroundColor: LOOK.hover }}>
           <Box position="absolute" bottom={CHART_ROWS} left={lx} width={lw} display="none" hover={{ display: 'flex' }} paddingX={1} backgroundColor={LOOK.raised}>
-            <Text key={`us-sp-t${i}`} size="footnote" wrap="truncate-end">{text}</Text>
+            <Text key={`us-sp-t${i}`} size="footnote" wrap="truncate-end" color={LOOK.tipText}>{text}</Text>
           </Box>
         </Box>
       )
@@ -368,18 +387,31 @@ export function usageCard(cx: Cx) {
   }
   const summary = [
     <Box key="us-tiles" {...BOX.section} flexDirection="row">{tiles}</Box>,
-    // the chart is a picture: where the engine gives no Svg element, it is left out whole, its title too
-    series.some(v => v > 0) && Svg ? (
+    // the chart is a picture: where the engine gives no Svg element it is left out whole, its title too; the terminal
+    // draws it as one line of block glyphs
+    series.some(v => v > 0) && (Svg || cx.term) ? (
       <Box key="us-sp-w" flexDirection="column" position="relative" width="100%">
         {Row('us-sp-l', [Flex('us-sp-lf', TipLabel('chart', 'Last 3 h · cost per hour', -LOOK.gutter, 'footnote'))], { hover: false, more: true })}
         {/* A plain picture: an interactive one (a frame the desktop draws) pulls the wheel scroll back inside the pane, a
             fixed box around it did not help. The labels on its points are the pane's own: one band per point laid
             over the chart, each revealing its label above the chart on hover, as the Usage tips do. */}
-        <Box key="us-sp" {...BOX.section} position="relative" height={CHART_ROWS}>
-          {Wide('us-sp-s', chartPlotSvg(series), PLOT_H, 'cost per hour, last 3 hours')}
-          {axisLabels(series)}
-          {chartBands(series, chartCells)}
-        </Box>
+        {cx.term ? (
+          (() => {
+            // the row's own inset (3 cells) off the card's width
+            const sp = sparkLine(series, cols - 3)
+            return Row('us-sp-t', [
+              <Box key="us-sp-tb" {...BOX.fixed}>{T('us-sp-tx', sp.line, { color: '#4fc1c9' })}</Box>,
+              <Box key="us-sp-sp" {...BOX.spacer} />,
+              sp.label ? T('us-sp-lb', sp.label, { size: 'footnote', color: 'subtle', tabular: true }) : null,
+            ], { hover: false })
+          })()
+        ) : (
+          <Box key="us-sp" {...BOX.section} position="relative" height={CHART_ROWS}>
+            {Wide('us-sp-s', chartPlotSvg(series), PLOT_H, 'cost per hour, last 3 hours')}
+            {axisLabels(series)}
+            {chartBands(series, chartCells)}
+          </Box>
+        )}
       </Box>
     ) : null,
   ]
@@ -411,7 +443,7 @@ export function usageCard(cx: Cx) {
         <Box key={k} position="relative" flexDirection="row" alignItems="center" width="100%" height={3} paddingRight={1} hover={{ backgroundColor: LOOK.hover }}>
           <Box key={`${k}-col`} flexDirection="column" justifyContent="center" flexGrow={1} flexShrink={1} minWidth={0}>
           {Row(`${k}-t`, [
-            Col(`${k}-c`, 2, S(`${k}-d`, sq(HINT[hint.kind]), 8, 8, hint.kind)),
+            Col(`${k}-c`, 2, cx.term ? <Text key={`${k}-d`} color={HINT[hint.kind]}>■</Text> : S(`${k}-d`, sq(HINT[hint.kind]), 8, 8, hint.kind)),
             Flex(`${k}-f`, T(`${k}-n`, hint.title, quiet ? {} : { weight: 'semibold' })),
             Fig(`${k}-v`, 8, T(`${k}-vt`, hint.usd > 0 ? money(hint.usd) : '', { tabular: true, ...(quiet ? { color: 'subtle' } : {}) })),
             <Box key={`${k}-ts`} width={3} flexShrink={0} flexDirection="row" paddingLeft={1}>{HintTip(k, hint)}</Box>,

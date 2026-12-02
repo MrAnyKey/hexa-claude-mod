@@ -20,6 +20,7 @@ export function settingsCard(cx: Cx) {
     'set-channel': 'Stable gets releases only; Dev gets every build to try. A switch installs the other channel, carries your settings over, then asks for /reload-plugins.',
     'set-update': 'Put a new version in by itself as soon as the marketplace has one (checked every 30 minutes). Off: the Now card offers it in green, one press.',
     'set-speech': 'Her speech clouds: prod commands, a question waiting for you, a new version. Needs Anime extras.',
+    'set-nerd': 'In a terminal whose font is a Nerd Font (MesloLGS NF, Cascadia Code NF, JetBrains Mono NF...), the pane draws its icons from it. A terminal cannot tell which font it uses, so this is yours to switch.',
   }
   const TIP_W = Math.max(24, cx.innerCols - 6)
   const INFO = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.75" fill="none" stroke="#8a8a8a" stroke-width="1.2"/><circle cx="7" cy="4.4" r="0.85" fill="#8a8a8a"/><path d="M7 6.3v4" stroke="#8a8a8a" stroke-width="1.3" stroke-linecap="round"/></svg>'
@@ -29,7 +30,7 @@ export function settingsCard(cx: Cx) {
       {TIP[key] ? S(`${key}-tr`, INFO, 14, 14, TIP[key]) : null}
       {TIP[key] ? (
         <Box position="absolute" bottom={1} left={0} width={TIP_W} display="none" hover={{ display: 'flex' }} paddingX={1} paddingY={LOOK.air} backgroundColor={LOOK.raised}>
-          <Text key={`${key}-tt`} size="footnote" color="subtle">{TIP[key]}</Text>
+          <Text key={`${key}-tt`} size="footnote" color={LOOK.tipDim}>{TIP[key]}</Text>
         </Box>
       ) : null}
     </Box>
@@ -39,9 +40,22 @@ export function settingsCard(cx: Cx) {
     Row(key, [Col(`${key}-i`, 2, null), Flex(`${key}-l`, Label(key, label, dim)), right], { hover: false }),
     say ? Row(`${key}-sub`, [Col(`${key}-si`, 2, null), T(`${key}-st`, say, { size: 'caption', color: 'inactive' })], { hover: false }) : null,
   ]
+  // On the terminal a choice is a radio pair, ● the one set: `[ On ] [ Off ]` did not say which.
+  const Pick = (key: string, label: string, on: boolean, press: () => any) => (
+    <Button key={key} plain hover={LOOK.noChip} onPress={on ? () => {} : press}>
+      <Text key={`${key}-t`} color={on ? 'success' : 'inactive'} weight={on ? 'semibold' : undefined}>{`${on ? '●' : '○'} ${label}`}</Text>
+    </Button>
+  )
   // On | Off as two native buttons, the current one primary; `ask` swaps them for one confirm button.
   const Toggle = (key: string, isOn: boolean, press0: () => any, ask?: string) => {
     const press = cx.demo ? demoPress : press0
+    if (cx.term && !ask)
+      return (
+        <Box key={key} flexShrink={0} flexDirection="row" alignItems="center" columnGap={2}>
+          {Pick(`${key}-on`, 'On', isOn, press)}
+          {Pick(`${key}-off`, 'Off', !isOn, press)}
+        </Box>
+      )
     return (
       <Box key={key} flexShrink={0} flexDirection="row" alignItems="center" columnGap={1}>
         {ask ? (
@@ -80,10 +94,17 @@ export function settingsCard(cx: Cx) {
           'set-channel',
           'Channel',
           ch ? (
-            <Box key="set-channel-t" flexShrink={0} flexDirection="row" alignItems="center" columnGap={1}>
-              <Button key="set-ch-s" variant={ch === 'stable' ? 'primary' : 'secondary'} onPress={ch === 'stable' ? () => {} : cx.act.channel('stable')}>Stable</Button>
-              <Button key="set-ch-d" variant={ch === 'dev' ? 'primary' : 'secondary'} onPress={ch === 'dev' ? () => {} : cx.act.channel('dev')}>Dev</Button>
-            </Box>
+            cx.term ? (
+              <Box key="set-channel-t" flexShrink={0} flexDirection="row" alignItems="center" columnGap={2}>
+                {Pick('set-ch-s', 'Stable', ch === 'stable', cx.act.channel('stable'))}
+                {Pick('set-ch-d', 'Dev', ch === 'dev', cx.act.channel('dev'))}
+              </Box>
+            ) : (
+              <Box key="set-channel-t" flexShrink={0} flexDirection="row" alignItems="center" columnGap={1}>
+                <Button key="set-ch-s" variant={ch === 'stable' ? 'primary' : 'secondary'} onPress={ch === 'stable' ? () => {} : cx.act.channel('stable')}>Stable</Button>
+                <Button key="set-ch-d" variant={ch === 'dev' ? 'primary' : 'secondary'} onPress={ch === 'dev' ? () => {} : cx.act.channel('dev')}>Dev</Button>
+              </Box>
+            )
           ) : T('set-channel-n', 'loaded from a folder', { size: 'caption', color: 'inactive' }),
           !ch,
         ),
@@ -94,6 +115,25 @@ export function settingsCard(cx: Cx) {
           O.showAvatar ? Toggle('set-speech-t', O.avatarSpeech, () => cx.act.setOpt('avatarSpeech', !OPT.avatarSpeech)) : T('set-speech-n', 'needs anime extras', { size: 'caption', color: 'inactive' }),
           !O.showAvatar,
         ),
+        // the terminal's alone: the desktop draws its own icons
+        ...(cx.term ? SRow('set-nerd', 'Nerd Font icons', Toggle('set-nerd-t', O.nerdFont, () => cx.act.setOpt('nerdFont', !OPT.nerdFont))) : []),
+        // her picture's size in the terminal, whoever finds which size handy
+        ...(cx.term
+          ? SRow(
+              'set-cli',
+              'Avatar size',
+              O.showAvatar ? (
+                <Box key="set-cli-t" flexShrink={0} flexDirection="row" alignItems="center" columnGap={2}>
+                  {(['auto', 'large', 'small', 'face'] as const).map(v =>
+                    Pick(`set-cli-${v}`, v[0]!.toUpperCase() + v.slice(1), (O.cliAvatar || 'auto') === v, cx.demo ? demoPress : () => cx.act.setOpt('cliAvatar', v)),
+                  )}
+                </Box>
+              ) : (
+                T('set-cli-n', 'needs anime extras', { size: 'caption', color: 'inactive' })
+              ),
+              !O.showAvatar,
+            )
+          : []),
       ].filter(Boolean)
     : []
   blocks.push([Card('c-set', rows, head)])

@@ -15,3 +15,13 @@ export function urlsIn(text: string): string[] {
   }
   return [...out]
 }
+
+// A link the pane may hand to the system to open: http(s) alone, nothing a shell or `rundll32` could read as more than
+// one argument (no space, quote, angle bracket, pipe, caret or backtick).
+export const isWebAddress = (url: string) => /^https?:\/\/[^\s"'<>|^`]+$/.test(url)
+// Whether links open the Windows way: by Windows' own `OS` variable, else by a drive-letter plugin path (a UNC or /c/...
+// path hides the letter, the variable does not).
+export const isWindows = (os: string, root: string) => os === 'Windows_NT' || /^[A-Za-z]:[\\/]/.test(root)
+// How the system opens it: `rundll32 url.dll,FileProtocolHandler` on Windows; `open` (macOS), then `xdg-open` elsewhere.
+export const openArgs = (url: string, windows: boolean): string[][] =>
+  windows ? [['rundll32', 'url.dll,FileProtocolHandler', url]] : [['open', url], ['xdg-open', url]]

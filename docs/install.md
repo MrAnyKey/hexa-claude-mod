@@ -41,6 +41,14 @@ Hexa checks its marketplace every 30 minutes and offers a newer version in the N
 - `glab` signed in for GitLab merge requests and pipelines, `gh` for GitHub pull requests and checks (each only if
   you use that forge). Forgejo and Gitea need nothing: their requests and commits are shown as links.
 - The Atlassian MCP connected for Jira titles and statuses.
+- In a terminal (the CLI): a monospaced font with the common Unicode shapes the pane draws (✓ ✗ ● ○ ‖ ■ □ ◆ ↗ ↑ ›,
+  box drawing, the blocks ▁ to █). Cascadia Code or Mono, Consolas, Menlo, SF Mono and DejaVu Sans Mono have them, or
+  the terminal takes them from a fallback font. A link in the pane is a press in any terminal: it opens the address
+  with the system's own opener (the default browser), so a terminal without hyperlinks prints no addresses.
+- For icons in the terminal (the **Nerd Font icons** setting, off by default): a [Nerd Font](https://www.nerdfonts.com/)
+  as the terminal's font, best its "Mono" variant so every icon takes one cell (MesloLGS NF, CaskaydiaCove Nerd Font
+  Mono, JetBrains Mono Nerd Font Mono). Any patched version works: the pane uses the Font Awesome, Octicons and Devicons
+  icons every Nerd Font carries. A terminal does not tell a program its font, so the setting is yours to turn on.
 
 ## Rolling it out to a whole company
 

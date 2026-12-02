@@ -4,9 +4,9 @@ import { updateLive } from '../engine/state'
 
 // Settings: the plugin's userConfig is shared by every Claude reading this config folder (two desktop
 // accounts included), so each account keeps its own choices over it, by the session's organisation.
-export type Opts = { sessionPane: boolean; showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean }
+export type Opts = { sessionPane: boolean; showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string }
 
-export const BASE: Opts = { sessionPane: false, showAvatar: false, avatarSpeech: true, progressBand: false, paneButton: false, autoUpdate: false }
+export const BASE: Opts = { sessionPane: false, showAvatar: false, avatarSpeech: true, progressBand: false, paneButton: false, autoUpdate: false, nerdFont: false, cliAvatar: 'auto' }
 
 // Whether the pane runs in this session: its hooks are registered, but this account may have it off.
 export let RUNNING = false
@@ -21,7 +21,7 @@ export async function loadOpts($: any) {
   ORG = (await $.env.get('CLAUDE_CODE_ORGANIZATION_UUID').catch(() => undefined)) || ''
   const acct = ((await $.store.get(acctKey(ORG)).catch(() => undefined)) ?? {}) as Partial<Opts>
   const all = { ...BASE, ...acct }
-  Object.assign(OPT, { showAvatar: all.showAvatar === true, avatarSpeech: all.avatarSpeech !== false, progressBand: all.progressBand === true, paneButton: all.paneButton === true, autoUpdate: all.autoUpdate === true })
+  Object.assign(OPT, { showAvatar: all.showAvatar === true, avatarSpeech: all.avatarSpeech !== false, progressBand: all.progressBand === true, paneButton: all.paneButton === true, autoUpdate: all.autoUpdate === true, nerdFont: all.nerdFont === true, cliAvatar: CLI_AVATAR.includes(all.cliAvatar) ? all.cliAvatar : 'auto' })
   RUNNING = BASE.sessionPane && all.sessionPane !== false
 }
 
@@ -50,5 +50,5 @@ export async function registerSay($: any) {
   await $.command.register({ name: 'hexa-say', description: 'Make the avatar say a line', argumentHint: 'prod | read | ask | <text>' })
 }
 
-export { OPT } from '../shared/opts'
-import { OPT } from '../shared/opts'
+export { CLI_AVATAR, OPT } from '../shared/opts'
+import { CLI_AVATAR, OPT } from '../shared/opts'

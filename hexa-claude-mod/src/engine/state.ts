@@ -46,7 +46,7 @@ export const speak = atom({ plugin: 'hexa', key: 'speak' } as const, null, { sha
 export const live = atom(
   { plugin: 'hexa', key: 'live' } as const,
   { version: '', newer: '', update: '', updating: false, refreshing: false, paneOpen: false, me: '', petAt: 0, asleep: false, bandShown: 0, busyKids: false, opts: {}, demo: '', closeAskAt: 0 },
-  { shape: 'live-5' },
+  { shape: 'live-6' },
 )
 
 // Extensions' own data (items.ts): by extension, by key, each read kept as it came (ItemKind in ext/types.ts).
