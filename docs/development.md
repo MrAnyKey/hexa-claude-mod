@@ -103,8 +103,8 @@ JetBrains Mono NF). A terminal does not tell a program its font, so the setting 
 
 With Anime extras on, the terminal draws her left of the Now card's rows, as the desktop does, in a box of 40 x 20
 cells where the card has room (94 cells inside it with Avatar size auto, 84 with large), else 32 x 16 (from 70): in kitty, Ghostty and iTerm2 3.5+ (told by their environment
-variables, not inside tmux) an `Image` of her as coloured ASCII art rendered at 96 x 48 glyphs
-(`hexa-claude-mod/art/pixels/<mood>.png`, from `art/scripts/ascii_pictures.py`); elsewhere a `Raster` of half-block
+variables, not inside tmux) an `Image` of the same pixel art at twice the detail, 80 x 80 pixels
+(`hexa-claude-mod/art/pixels/<mood>.png`, from `art/scripts/half_cells.py --png`); elsewhere a `Raster` of half-block
 pixels (each cell the upper half block, one pixel above another; quadrant blocks would be finer, but Warp draws those
 glyphs unevenly), made from her own frames, sharpened, with her eyes enlarged so they read at that size
 (`hexa-claude-mod/art/cells/<40|32>/<mood>.json`, from `art/scripts/half_cells.py`, run for each size). Run both again after new art. Glyphs alone
