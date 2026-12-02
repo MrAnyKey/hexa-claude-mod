@@ -236,6 +236,17 @@ itself, so the extension's code never sees it), and says in Status whether the t
 | Requests found in commands and MCP calls | yes | links only |
 | Status row | glab login | token check |
 
+## Skills: Claude writes them for you
+
+Hexa ships two skills with the plugin. Ask Claude for an extension ("add Linear to Hexa") or a theme ("make me a Hexa
+theme") and it follows them:
+
+- `hexa-extension`: where the files go, the sdk 2 contract, reading through `r`, data and cards, `/hexa extensions
+  sync` and the reload.
+- `hexa-theme`: a pane theme, which is not an extension but a JSON file in `~/.hexa/themes`
+  ([configuration.md](configuration.md#pane-themes)): the roles, one that reads on a light and a dark scheme, and a
+  contrast check (`skills/hexa-theme/contrast.mjs`, WCAG ratios over both schemes' pane).
+
 ## Rules for any extension
 
 - Read-only against real systems. Every extension reads through a Reader, which refuses anything but a read; an

@@ -19,7 +19,10 @@ import { intake, noteCall, promptByPerson, registerTrack, trackOp } from './sess
 import { TRACK, UNTRACK } from './shared/calls'
 import { menuHook } from './ui/menu'
 import { paneContext } from './pane/context'
-import { forTerminal } from './pane/ui'
+import { forDesktop, forTerminal } from './pane/ui'
+import { statesKept, themed } from './pane/theme'
+import { paneThemeOf, pollThemes, readThemes, themesDir, themesReport } from './config/themes'
+import { THEME_EXAMPLES, themeExampleText } from './config/theme-examples'
 import { bisectSeconds, planBisect, planned, restOf, startBisect, stripTree, turnAt, turnNow } from './pane/strip'
 import type { Turn } from './pane/strip'
 import { againstLast, debugging, notePane, setDebug, renderedAt, sinceRender, treeDiff, traceLine, traceDue, traceText, noteScroll, paneReport } from './pane/memo'
@@ -51,10 +54,10 @@ export const register: Register = (on, options) => {
   markEntrance()
   // Every switch is off unless set on, but avatar speech is on unless set off.
   for (const k of Object.keys(BASE) as (keyof Opts)[])
-    (BASE as any)[k] = k === 'cliAvatar' ? (CLI_AVATAR.includes(o[k]) ? o[k] : 'auto') : k === 'avatarSpeech' ? o[k] !== false : o[k] === true
+    (BASE as any)[k] = k === 'cliAvatar' ? (CLI_AVATAR.includes(o[k]) ? o[k] : 'auto') : k === 'paneTheme' ? (typeof o[k] === 'string' ? o[k] : '') : k === 'avatarSpeech' ? o[k] !== false : o[k] === true
   for (const k of Object.keys(OPT) as (keyof typeof OPT)[]) (OPT as any)[k] = BASE[k]
   // /hexa on|off works either way; with the pane off it is all the mod does.
-  const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout | extensions [add bitbucket | sync]' + DEMO_HINT + ' | debug [on | off | bisect]' }
+  const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout | themes [add dusk] | extensions [add bitbucket | sync]' + DEMO_HINT + ' | debug [on | off | bisect]' }
   on('command.run', { command: 'hexa' }, async ($, e) => {
     await loadOpts($)
     // Bare /hexa asks, the way the built-in pickers do.
@@ -66,6 +69,25 @@ export const register: Register = (on, options) => {
     if (arg === 'layout' || arg === 'layout reset') {
       await (arg === 'layout reset' ? writeLayout($, DEFAULT_LAYOUT) : pollLayout($))
       return { text: layoutReport(await readLayout($)) }
+    }
+    // The pane themes: what ~/.hexa/themes holds and what was wrong in it; `add <name>` writes one of the examples
+    // (theme-examples.ts) there, one already there kept.
+    const pt = /^themes(?:\s+add\s+([a-z0-9-]+))?$/.exec(arg)
+    if (pt) {
+      if (pt[1]) {
+        const text = themeExampleText(pt[1])
+        if (!text) return { text: `No example theme "${pt[1]}". Examples: ${Object.keys(THEME_EXAMPLES).join(', ')}.` }
+        // no home folder to keep ~/.hexa in: say so, never a file at the root
+        const dir = await themesDir($)
+        if (!dir) return { text: 'No home folder for Hexa\'s themes: set HOME, or HEXA_HOME to a folder of its own.' }
+        const path = `${dir}/${pt[1]}.json`
+        if (!(await $.fs.exists(path).catch(() => false))) {
+          const wrote = await $.fs.write(path, text).then(() => true, (e: any) => String(e?.message ?? e).slice(0, 160))
+          if (wrote !== true) return { text: `Could not write ${path}: ${wrote}` }
+        }
+      }
+      await pollThemes($)
+      return { text: themesReport(await readThemes($), Object.keys(THEME_EXAMPLES)) }
     }
     // Hexa's extensions: what ~/.hexa/extensions holds and what was wrong in it.
     // `add <id>` writes one of the examples Hexa ships (extension-examples.ts) into the folder; `sync` copies the
@@ -353,7 +375,10 @@ export const register: Register = (on, options) => {
     }
     if (turn !== lastTurn) traceLine(turn ? `--- bisect turn: ${turn} (12 s) ---` : '--- bisect over ---')
     lastTurn = turn
-    const shown = turn && turn !== 'full' ? stripTree(tree, turn) : cx.term ? forTerminal(tree) : tree
+    // the picked pane theme over the finished tree: in the terminal over its keys; on the desktop before forDesktop, so
+    // a role the theme names keeps its colour and the rest take the light theme's readable ones
+    const theme = paneThemeOf(cx.world.themes, cx.world.settings.paneTheme)
+    const shown = turn && turn !== 'full' ? stripTree(tree, turn) : cx.term ? themed(forTerminal(tree), theme, { keepStates: statesKept(true) }) : forDesktop(themed(tree, theme))
     let diff = { nodes: 0, changed: '?' }
     try {
       if (debugging()) diff = treeDiff(shown)

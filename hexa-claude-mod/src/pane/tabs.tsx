@@ -58,16 +58,21 @@ export function tabStrip(cx: Cx, active: string) {
     const lineH = UNDER_GAP + 2
     return (
       <Box key={`tab-${t.id}`} flexShrink={0} flexDirection="column" alignItems="center">
-        {/* The dot one cell after the label: the desktop drops a Button label's trailing spaces, so without the gap it
-            sat on the count ("Work 7●"). */}
-        {/* On the terminal a tab that needs a look is its label in red: a dot beside it made the tabs move. */}
-        <Box key={`tab-${t.id}-r-${active}`} flexDirection="row" alignItems="center" columnGap={m.dot && !on && !cx.term ? 1 : 0}>
+        {/* The dot laid over the room after the label (absolute), two cells past its end: in the row it widened the tab and
+            moved the ones after it, the gaps between tabs no longer even (tests/layout: tabs evenly spaced). Two cells: the
+            desktop drops a Button label's trailing spaces, so nearer it sat on the count ("Work 7●"). On the terminal a tab
+            that needs a look is its label in red. */}
+        <Box key={`tab-${t.id}-r-${active}`} position="relative" flexDirection="row" alignItems="center">
           <Button key={`tab-${t.id}-b`} plain dimColor={!on && !(cx.term && m.dot)} hover={LOOK.noChip} onPress={cx.act.tab(t.id)}>
             {cx.term && on ? <Text key={`tab-${t.id}-t`} color={OPEN} weight="semibold" underline>{label}</Text>
               : cx.term && m.dot ? <Text key={`tab-${t.id}-t`} color={m.dot}>{label}</Text>
               : label}
           </Button>
-          {m.dot && !on && !cx.term ? Dot(`tab-${t.id}-dot`, m.dot) : null}
+          {m.dot && !on && !cx.term ? (
+            <Box key={`tab-${t.id}-dw`} position="absolute" top={0} bottom={0} right={-2} flexDirection="row" alignItems="center">
+              {Dot(`tab-${t.id}-dot`, m.dot)}
+            </Box>
+          ) : null}
         </Box>
         {Svg ? (
           <Svg

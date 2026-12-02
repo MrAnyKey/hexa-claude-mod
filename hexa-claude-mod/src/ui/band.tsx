@@ -11,7 +11,9 @@ import { keyOf, refOf } from '../ext/core/git/refs'
 import { BAND, bandLine, capRows, resetText } from '../shared/band'
 import type { BandHelper, BandInput, BandLine } from '../shared/band'
 import { ago } from './draw'
-import { LOOK, forTerminal, paneUi, plain } from '../pane/ui'
+import { LOOK, forDesktop, forTerminal, paneUi, plain } from '../pane/ui'
+import { statesKept, themed } from '../pane/theme'
+import { paneThemeOf } from '../config/themes'
 import { agSpin, agentMeta, agentNow, agentTitle } from '../pane/agents'
 import { openAgent, openSession, toast } from '../pane/actions'
 import { CHILD_GLYPH } from '../pane/creative'
@@ -272,5 +274,6 @@ export async function bandHook($: any, e: any, next: any) {
       {head}
     </Box>
   )
-  return ui.term ? forTerminal(band) : band
+  const theme = paneThemeOf(w.themes, w.settings.paneTheme)
+  return ui.term ? themed(forTerminal(band), theme, { keepStates: statesKept(true) }) : forDesktop(themed(band, theme))
 }

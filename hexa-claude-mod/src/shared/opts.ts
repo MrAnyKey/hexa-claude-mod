@@ -1,5 +1,5 @@
 // What this account turned on, as every module reads it (settings.ts keeps it in step). A leaf, so the avatar
 // can read it without importing the settings.
-export const OPT = { showAvatar: false, avatarSpeech: true, progressBand: false, paneButton: false, autoUpdate: false, nerdFont: false, cliAvatar: 'auto' }
+export const OPT = { showAvatar: false, avatarSpeech: true, progressBand: false, paneButton: false, autoUpdate: false, nerdFont: false, cliAvatar: 'auto', paneTheme: '' }
 // Her picture's size in a terminal (the setting cliAvatar): auto, large, small, or face (a kaomoji only).
 export const CLI_AVATAR = ['auto', 'large', 'small', 'face']

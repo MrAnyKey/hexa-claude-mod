@@ -3,6 +3,8 @@ import { checkSleep, say } from '../ui/avatar'
 import { pollAgents } from '../work/agents'
 import { pollJobs } from '../work/children'
 import { pollLayout } from '../config/layout'
+import { pollTermTheme } from '../pane/theme'
+import { pollThemes } from '../config/themes'
 import { pollCustom } from '../config/custom'
 import { pollItems, refreshItems } from '../work/items'
 import { ACCESS_MS, ACTIVE, MR_FAST_MS, MR_SLOW_MS, SPEAK_MS, TICKET_MS } from '../shared/constants'
@@ -20,7 +22,7 @@ import { fetchUsageReport, refreshCost } from '../account/usage'
 // The tick's periodic work as one table: each task runs at most every `every` ms (0: every tick; a task may keep a
 // finer clock of its own, per item or per source), never twice at once, and the tasks that read the session's info
 // (`info`) share one `$.session.info()` per tick. The tasks with `refresh` are what ↻ and /hexa refresh run: everything now.
-type TaskName = 'clock' | 'newer' | 'sleep' | 'title' | 'jobs' | 'agents' | 'mrs' | 'tickets' | 'cost' | 'usage' | 'me' | 'speak' | 'commit' | 'access' | 'update' | 'layout' | 'custom' | 'items'
+type TaskName = 'clock' | 'newer' | 'sleep' | 'title' | 'jobs' | 'agents' | 'mrs' | 'tickets' | 'cost' | 'usage' | 'me' | 'speak' | 'commit' | 'access' | 'update' | 'layout' | 'custom' | 'items' | 'termTheme' | 'themes'
 type Task = { name: TaskName; every: number; info?: boolean; refresh?: boolean }
 
 const TITLE_MS = 30_000
@@ -116,6 +118,10 @@ const TASKS: Task[] = [
   { name: 'items', every: 2_000, refresh: true },
   { name: 'update', every: 60_000, refresh: true },
   { name: 'layout', every: 2_000 },
+  // The terminal's theme (/config), for a pane theme under a daltonized one (pane/theme.ts).
+  { name: 'termTheme', every: 5_000 },
+  // The pane themes in ~/.hexa/themes (config/themes.ts): a new or changed one shows without a reload.
+  { name: 'themes', every: 3_000 },
   { name: 'custom', every: 60_000 },
 ]
 
@@ -129,6 +135,8 @@ function run($: any, name: TaskName, info: any, force = false): Promise<unknown>
     case 'title': return noteTitleFromTranscript($, info)
     case 'jobs': return pollJobs($, info)
     case 'layout': return pollLayout($)
+    case 'termTheme': return pollTermTheme($)
+    case 'themes': return pollThemes($)
     case 'custom': return pollCustom($)
     case 'agents': return pollAgents($)
     case 'mrs': return force ? refreshMrs($) : pollMrs($)

@@ -1,11 +1,14 @@
 import type { Cx } from './context'
 import { OPT } from '../account/settings'
 import { LOOK } from './ui'
+import { themeChoices } from './theme'
 
 // The plugin's options without /config; closed by default.
 export function settingsCard(cx: Cx) {
   const { Box, Text, Button, defaults, isOpen, S, Col, Flex, T, Row, Card, Header, blocks } = cx
   const O = cx.world.settings
+  // the picked theme, or Default when it is no longer in ~/.hexa/themes (the pane draws Default then too)
+  const picked = (cx.themes ?? []).some(t => t.id === O.paneTheme) ? O.paneTheme : ''
   // /hexa demo: the scenario's switches (in the World), and presses that change nothing (demo.ts).
   const demoPress = () => cx.act.toast('Demo: nothing is changed')
   const ch = cx.world.channel
@@ -21,6 +24,7 @@ export function settingsCard(cx: Cx) {
     'set-update': 'Put a new version in by itself as soon as the marketplace has one (checked every 30 minutes). Off: the Now card offers it in green, one press.',
     'set-speech': 'Her speech clouds: prod commands, a question waiting for you, a new version. Needs Anime extras.',
     'set-nerd': 'In a terminal whose font is a Nerd Font (MesloLGS NF, Cascadia Code NF, JetBrains Mono NF...), the pane draws its icons from it. A terminal cannot tell which font it uses, so this is yours to switch.',
+    'set-theme': "The pane's colours: Default, or a theme of yours, one JSON file in ~/.hexa/themes. /hexa themes lists them; ask Claude for one.",
   }
   const TIP_W = Math.max(24, cx.innerCols - 6)
   const INFO = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.75" fill="none" stroke="#8a8a8a" stroke-width="1.2"/><circle cx="7" cy="4.4" r="0.85" fill="#8a8a8a"/><path d="M7 6.3v4" stroke="#8a8a8a" stroke-width="1.3" stroke-linecap="round"/></svg>'
@@ -117,6 +121,20 @@ export function settingsCard(cx: Cx) {
         ),
         // the terminal's alone: the desktop draws its own icons
         ...(cx.term ? SRow('set-nerd', 'Nerd Font icons', Toggle('set-nerd-t', O.nerdFont, () => cx.act.setOpt('nerdFont', !OPT.nerdFont))) : []),
+        // the pane's colours: Default, or a theme from ~/.hexa/themes (Settings lists every one there)
+        ...SRow(
+          'set-theme',
+          'Pane theme',
+          <Box key="set-theme-t" flexShrink={0} flexDirection="row" alignItems="center" columnGap={cx.term ? 2 : 1} flexWrap="wrap">
+            {themeChoices(cx.themes).map(th =>
+              cx.term ? (
+                Pick(`set-theme-${th.id || 'default'}`, th.label, picked === th.id, cx.demo ? demoPress : () => cx.act.setOpt('paneTheme', th.id))
+              ) : (
+                <Button key={`set-theme-${th.id || 'default'}`} variant={picked === th.id ? 'primary' : 'secondary'} onPress={picked === th.id ? () => {} : cx.demo ? demoPress : () => cx.act.setOpt('paneTheme', th.id)}>{th.label}</Button>
+              ),
+            )}
+          </Box>,
+        ),
         // her picture's size in the terminal, whoever finds which size handy
         ...(cx.term
           ? SRow(

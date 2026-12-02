@@ -4,6 +4,8 @@ import { readKids, readTokens } from '../work/children'
 import { readAccess, readAwsProfiles, readCommitPipe, readCost, readItems, readFocus, readFold, readLinks, readLive, readMade, readMood, readPlan, readRecaps, readSnapshots, readSpeak, readTargets, readTicketOrder, readTickets, readUsed } from '../engine/state'
 import { readCreative } from '../ext/core/creative/renders'
 import { DEFAULT_LAYOUT, readLayout } from '../config/layout'
+import { readThemes } from '../config/themes'
+import type { PaneTheme } from '../config/themes'
 import { OPT } from '../shared/opts'
 import { readRisks } from '../warn/risk'
 import { readSubs } from '../work/subagents'
@@ -14,7 +16,7 @@ import type { DemoScene } from './demo'
 // /hexa demo runs, the scenario's made-up one (demoWorld): the cards never ask which, so nothing of the session can
 // show in a recording, and a new piece of state is wired here once.
 
-export type Settings = { showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string }
+export type Settings = { showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string; paneTheme: string }
 export type World = {
   targets: MrTarget[]
   snaps: Record<string, MrSnapshot>
@@ -36,6 +38,8 @@ export type World = {
   tokens: SpTokens
   subs: SpAgent[]
   layout: SpLayout
+  // The pane themes in ~/.hexa/themes (config/themes.ts), for Settings and the picked one.
+  themes: PaneTheme[]
   live: SpLive
   // Extensions' own data, by extension and key (items.ts).
   items: Record<string, Record<string, SpItem>>
@@ -63,9 +67,10 @@ export async function readWorld($: any): Promise<World> {
   const [creative, agents, kids, risks, tokens, subs, layout, live, mood, speak, recaps, items] = await Promise.all([
     readCreative($), readAgents($), readKids($), readRisks($), readTokens($), readSubs($), readLayout($), readLive($), readMood($), readSpeak($), readRecaps($), readItems($),
   ])
+  const themes = (await readThemes($)).list
   const own: World = {
     targets, snaps, links, tickets, ticketOrder, access, aws, used, cost, plan, made, focus, commit, creative, agents, kids, risks, tokens, subs,
-    layout: layout.layout, live, items, folds, mood, speak, recaps, update: live.update, updating: !!live.updating, updateStep: live.updateStep ?? '', channel: live.channel ?? '', settings: { ...OPT }, demo: null,
+    layout: layout.layout, themes, live, items, folds, mood, speak, recaps, update: live.update, updating: !!live.updating, updateStep: live.updateStep ?? '', channel: live.channel ?? '', settings: { ...OPT }, demo: null,
   }
   const scene = demoScene()
   return scene ? demoWorld(scene, own) : own
@@ -80,12 +85,14 @@ export function demoWorld(scene: NonNullable<ReturnType<typeof demoScene>>, own:
     ...same, creative: scene.cr, agents: scene.ag, kids: scene.kids, subs: scene.ag, risks: risks ?? [],
     tokens: tokens ?? { input: 12_000, cacheWrite: 380_000, cacheRead: 9_400_000, output: 160_000 },
     layout: DEFAULT_LAYOUT,
+    themes: own.themes,
     live: own.live,
     // The scenario's, never the session's: nothing an extension read shows in a recording.
     items: items ?? {},
     folds: { ...own.folds, ...open },
     recaps: [],
-    settings: settings ?? own.settings,
+    // the scenario's switches, in the account's own pane theme
+    settings: settings ? { ...settings, paneTheme: own.settings.paneTheme } : own.settings,
     demo: scene,
   }
 }
