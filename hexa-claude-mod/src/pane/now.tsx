@@ -318,7 +318,7 @@ export function nowCard(cx: Cx) {
   // the tag is painted into the cells; a picture of pixels cannot take it, so there it is the line under her
   const her =
     size && (png || grid) ? (
-      <Box key="now-her-p" {...BOX.fixed} paddingTop={1} flexDirection="column">
+      <Box key="now-her-p" {...BOX.fixed} flexDirection="column">
         {png ? (
           <cx.Image key="now-her-i" source={{ png }} columns={size} rows={size / 2} alt="Hexa" />
         ) : (
