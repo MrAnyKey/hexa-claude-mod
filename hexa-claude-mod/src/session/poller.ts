@@ -1,10 +1,11 @@
 import { checkAccess, fetchMe } from '../account/access'
-import { checkSleep, say } from '../ui/avatar'
+import { checkSleep, loadPet, say, showPet } from '../ui/avatar'
 import { pollAgents } from '../work/agents'
 import { pollJobs } from '../work/children'
 import { pollLayout } from '../config/layout'
 import { pollTermTheme } from '../pane/theme'
 import { pollThemes } from '../config/themes'
+import { pollAvatars } from '../config/avatars'
 import { pollCustom } from '../config/custom'
 import { pollItems, refreshItems } from '../work/items'
 import { ACCESS_MS, ACTIVE, MR_FAST_MS, MR_SLOW_MS, SPEAK_MS, TICKET_MS } from '../shared/constants'
@@ -22,7 +23,7 @@ import { fetchUsageReport, refreshCost } from '../account/usage'
 // The tick's periodic work as one table: each task runs at most every `every` ms (0: every tick; a task may keep a
 // finer clock of its own, per item or per source), never twice at once, and the tasks that read the session's info
 // (`info`) share one `$.session.info()` per tick. The tasks with `refresh` are what ↻ and /hexa refresh run: everything now.
-type TaskName = 'clock' | 'newer' | 'sleep' | 'title' | 'jobs' | 'agents' | 'mrs' | 'tickets' | 'cost' | 'usage' | 'me' | 'speak' | 'commit' | 'access' | 'update' | 'layout' | 'custom' | 'items' | 'termTheme' | 'themes'
+type TaskName = 'clock' | 'newer' | 'sleep' | 'title' | 'jobs' | 'agents' | 'mrs' | 'tickets' | 'cost' | 'usage' | 'me' | 'speak' | 'commit' | 'access' | 'update' | 'layout' | 'custom' | 'items' | 'termTheme' | 'themes' | 'avatars'
 type Task = { name: TaskName; every: number; info?: boolean; refresh?: boolean }
 
 const TITLE_MS = 30_000
@@ -122,6 +123,8 @@ const TASKS: Task[] = [
   { name: 'termTheme', every: 5_000 },
   // The pane themes in ~/.hexa/themes (config/themes.ts): a new or changed one shows without a reload.
   { name: 'themes', every: 3_000 },
+  // A person's own art in ~/.hexa/avatars (config/avatars.ts): its folders and names; the picked one's frames load on use.
+  { name: 'avatars', every: 5_000 },
   { name: 'custom', every: 60_000 },
 ]
 
@@ -137,6 +140,8 @@ function run($: any, name: TaskName, info: any, force = false): Promise<unknown>
     case 'layout': return pollLayout($)
     case 'termTheme': return pollTermTheme($)
     case 'themes': return pollThemes($)
+    // the picked art's frames and name follow its folder (and the terminal's greeting its name)
+    case 'avatars': return pollAvatars($).then(async () => (OPT.showAvatar && (await loadPet($)) ? showPet($) : undefined))
     case 'custom': return pollCustom($)
     case 'agents': return pollAgents($)
     case 'mrs': return force ? refreshMrs($) : pollMrs($)

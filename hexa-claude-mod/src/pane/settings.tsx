@@ -2,6 +2,7 @@ import type { Cx } from './context'
 import { OPT } from '../account/settings'
 import { LOOK } from './ui'
 import { themeChoices } from './theme'
+import { namesHexa } from '../config/avatars'
 
 // The plugin's options without /config; closed by default.
 export function settingsCard(cx: Cx) {
@@ -9,6 +10,8 @@ export function settingsCard(cx: Cx) {
   const O = cx.world.settings
   // the picked theme, or Default when it is no longer in ~/.hexa/themes (the pane draws Default then too)
   const picked = (cx.themes ?? []).some(t => t.id === O.paneTheme) ? O.paneTheme : ''
+  // the picked art, or Hexa when its folder is no longer in ~/.hexa/avatars
+  const art = (cx.avatars ?? []).some(a => a.id === O.avatarArt) ? O.avatarArt : ''
   // /hexa demo: the scenario's switches (in the World), and presses that change nothing (demo.ts).
   const demoPress = () => cx.act.toast('Demo: nothing is changed')
   const ch = cx.world.channel
@@ -24,6 +27,7 @@ export function settingsCard(cx: Cx) {
     'set-update': 'Put a new version in by itself as soon as the marketplace has one (checked every 30 minutes). Off: the Now card offers it in green, one press.',
     'set-speech': 'Her speech clouds: prod commands, a question waiting for you, a new version. Needs Anime extras.',
     'set-nerd': 'In a terminal whose font is a Nerd Font (MesloLGS NF, Cascadia Code NF, JetBrains Mono NF...), the pane draws its icons from it. A terminal cannot tell which font it uses, so this is yours to switch.',
+    'set-art': "Your own art in Hexa's place, from ~/.hexa/avatars, with its own name. The terminal shows no picture for it. /hexa avatars lists them.",
     'set-theme': "The pane's colours: Default, or a theme of yours, one JSON file in ~/.hexa/themes. /hexa themes lists them; ask Claude for one.",
   }
   const TIP_W = Math.max(24, cx.innerCols - 6)
@@ -135,6 +139,27 @@ export function settingsCard(cx: Cx) {
             )}
           </Box>,
         ),
+        // whose art: Hexa's, or the person's own from ~/.hexa/avatars (with its own name; Hexa's name stays hers)
+        ...((cx.avatars ?? []).length
+          ? SRow(
+              'set-art',
+              'Avatar art',
+              O.showAvatar ? (
+                <Box key="set-art-t" flexShrink={0} flexDirection="row" alignItems="center" columnGap={cx.term ? 2 : 1} flexWrap="wrap">
+                  {[{ id: '', label: 'Hexa' }, ...(cx.avatars ?? []).map(a => ({ id: a.id, label: a.name || (namesHexa(a.id) ? 'Your art' : a.id) }))].map(a =>
+                    cx.term ? (
+                      Pick(`set-art-${a.id || 'hexa'}`, a.label, art === a.id, cx.demo ? demoPress : () => cx.act.setOpt('avatarArt', a.id))
+                    ) : (
+                      <Button key={`set-art-${a.id || 'hexa'}`} variant={art === a.id ? 'primary' : 'secondary'} onPress={art === a.id ? () => {} : cx.demo ? demoPress : () => cx.act.setOpt('avatarArt', a.id)}>{a.label}</Button>
+                    ),
+                  )}
+                </Box>
+              ) : (
+                T('set-art-n', 'needs anime extras', { size: 'caption', color: 'inactive' })
+              ),
+              !O.showAvatar,
+            )
+          : []),
         // her picture's size in the terminal, whoever finds which size handy
         ...(cx.term
           ? SRow(

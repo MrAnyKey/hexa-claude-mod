@@ -1,10 +1,9 @@
-import { CELLS, CELL_SIZES, FACES, FIRST, PIXELS, PIXELS_OK, INTRO_MS, LOADED_AT, PET, SLEEP_MS, introSvg, sistersSvg } from '../ui/avatar'
+import { CELLS, CELL_SIZES, FACES, FIRST, OWN_ART, PIXELS, PIXELS_OK, INTRO_MS, LOADED_AT, PET, SLEEP_MS, avatarName, introSvg, sistersSvg } from '../ui/avatar'
 import type { SisterOf } from '../ui/avatar'
 import { SPEAK_MS } from '../shared/constants'
 import { LOGOS, V7_SPEECH, V7_SPIN, WIDE_VW, ago, clip, dur, esc, hm, wideSvg } from '../ui/draw'
 import type { Cx } from './context'
 import { PROD_IDLE_MS, kubeLately, splitProfile } from '../warn/prod'
-import { AVATAR } from '../account/settings'
 import { money } from '../account/usage'
 import { hotCount, hotRisk } from '../warn/risk'
 import { demoQuiet } from '../world/demo'
@@ -118,9 +117,10 @@ export function nowCard(cx: Cx) {
       avatarOn || !cx.term ? <Box key="now-mark" width={c && avatarOn ? 13 : 0} {...BOX.fixed} /> : null,
       // Her name in a small speech bubble, its tail pointing back at her: a gold plate with dark letters, which reads on
       // a light and a dark theme alike (a dark plate stood out as a dark blot on a light one).
-      c && avatarOn && Svg
+      // own art may go by no name (Hexa's name is hers): then no bubble
+      c && avatarOn && Svg && (dw || avatarName())
         ? (() => {
-            const nm = dw ? 'Hexa' : AVATAR
+            const nm = dw ? 'Hexa' : avatarName()
             // whole cells, so the layout adds no blank space after it
             const W = Math.ceil((nm.length * 7.4 + 22) / 7.5) * 7.5
             const src =
@@ -300,7 +300,8 @@ export function nowCard(cx: Cx) {
   // delegating face (their group picture cropped to a face shows pieces of several).
   const face = /^agents/.test(mood ?? '') ? 'delegating' : mood ?? 'idle'
   const faceColor = /^prod/.test(face) ? (face === 'prod' ? 'error' : 'warning') : 'claude'
-  const herOn = cx.term && cx.world.settings.showAvatar
+  // own art has no picture in the terminal: the cells and pixels there are Hexa's alone
+  const herOn = cx.term && cx.world.settings.showAvatar && !OWN_ART
   // the setting: auto (40 x 20 only in a wide card), large (40 x 20 where it fits), small (32 x 16), face (none)
   const pick = cx.world.settings.cliAvatar || 'auto'
   const sizes = pick === 'face' ? [] : pick === 'small' ? [32] : CELL_SIZES

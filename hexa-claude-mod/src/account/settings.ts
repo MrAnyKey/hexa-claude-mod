@@ -1,12 +1,12 @@
-import { showPet } from '../ui/avatar'
+import { avatarName, loadPet, showPet } from '../ui/avatar'
 import { PANE_NATIVE } from '../shared/constants'
-import { updateLive } from '../engine/state'
+import { updateLive, updateSpeak } from '../engine/state'
 
 // Settings: the plugin's userConfig is shared by every Claude reading this config folder (two desktop
 // accounts included), so each account keeps its own choices over it, by the session's organisation.
-export type Opts = { sessionPane: boolean; showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string; paneTheme: string }
+export type Opts = { sessionPane: boolean; showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string; paneTheme: string; avatarArt: string }
 
-export const BASE: Opts = { sessionPane: false, showAvatar: false, avatarSpeech: true, progressBand: false, paneButton: false, autoUpdate: false, nerdFont: false, cliAvatar: 'auto', paneTheme: '' }
+export const BASE: Opts = { sessionPane: false, showAvatar: false, avatarSpeech: true, progressBand: false, paneButton: false, autoUpdate: false, nerdFont: false, cliAvatar: 'auto', paneTheme: '', avatarArt: '' }
 
 // Whether the pane runs in this session: its hooks are registered, but this account may have it off.
 export let RUNNING = false
@@ -15,13 +15,11 @@ export let ORG = ''
 
 const acctKey = (org: string) => `settings:account:${org || 'default'}`
 
-export const AVATAR = 'Hexa'
-
 export async function loadOpts($: any) {
   ORG = (await $.env.get('CLAUDE_CODE_ORGANIZATION_UUID').catch(() => undefined)) || ''
   const acct = ((await $.store.get(acctKey(ORG)).catch(() => undefined)) ?? {}) as Partial<Opts>
   const all = { ...BASE, ...acct }
-  Object.assign(OPT, { showAvatar: all.showAvatar === true, avatarSpeech: all.avatarSpeech !== false, progressBand: all.progressBand === true, paneButton: all.paneButton === true, autoUpdate: all.autoUpdate === true, nerdFont: all.nerdFont === true, cliAvatar: CLI_AVATAR.includes(all.cliAvatar) ? all.cliAvatar : 'auto', paneTheme: typeof all.paneTheme === 'string' ? all.paneTheme : '' })
+  Object.assign(OPT, { showAvatar: all.showAvatar === true, avatarSpeech: all.avatarSpeech !== false, progressBand: all.progressBand === true, paneButton: all.paneButton === true, autoUpdate: all.autoUpdate === true, nerdFont: all.nerdFont === true, cliAvatar: CLI_AVATAR.includes(all.cliAvatar) ? all.cliAvatar : 'auto', paneTheme: typeof all.paneTheme === 'string' ? all.paneTheme : '', avatarArt: typeof all.avatarArt === 'string' ? all.avatarArt : '' })
   RUNNING = BASE.sessionPane && all.sessionPane !== false
 }
 
@@ -40,8 +38,15 @@ export async function setOpt($: any, field: keyof Opts, value: boolean | string)
   if (field === 'sessionPane' && value === true && !BASE.sessionPane) return setGlobal($, 'sessionPane', true)
   await loadOpts($)
   if (field === 'sessionPane' && !RUNNING) await $.ui.close({ id: PANE_NATIVE }).catch(() => {})
-  if (field === 'showAvatar' && value === true) await showPet($)
+  if ((field === 'showAvatar' && value === true) || (field === 'avatarArt' && OPT.showAvatar)) await showPet($)
+  // with Anime extras off too: the art's name is what a later greeting says
+  else if (field === 'avatarArt') await loadPet($)
   if (field === 'showAvatar' && value === true) await registerSay($).catch(() => {})
+  // another art: it greets by its own name, so no greeting of the one before (Hexa's name) stays beside it
+  if (field === 'avatarArt' && OPT.showAvatar) {
+    const name = avatarName()
+    await updateSpeak($, () => ({ text: name ? `hi, I'm ${name}` : 'hi', sub: 'I keep an eye on this session with you', tone: 'gold', at: Date.now() }))
+  }
   await updateLive($, l => ({ ...l, opts: { ...OPT, sessionPane: RUNNING } }))
 }
 

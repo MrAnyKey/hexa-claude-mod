@@ -27,6 +27,7 @@ accounts on one machine (a personal one and a company one in the desktop app) wo
 | Update automatically | off | puts in a new version as soon as the marketplace has one |
 | Nerd Font icons (`nerdFont`) | off | in a terminal whose font is a Nerd Font (MesloLGS NF, Cascadia Code NF, JetBrains Mono NF...), the pane's icons come from it; shown in Settings in the terminal only (fonts: [install.md](install.md#requirements)) |
 | Avatar size (`cliAvatar`) | auto | with Anime extras on, her picture in a terminal: `auto` (40 x 20 cells in a wide Now card, else 32 x 16), `large` (40 x 20 where it fits), `small` (32 x 16), `face` (her face as a kaomoji only); shown in Settings in the terminal only |
+| Avatar art (`avatarArt`) | Hexa | with Anime extras on, your own art in Hexa's place, from `~/.hexa/avatars` ([below](#your-own-avatar-art)); shown in Settings once a folder is there; per account |
 | Pane theme (`paneTheme`) | Default | the pane's colours: Default (Hexa's own) or a theme from `~/.hexa/themes` ([below](#pane-themes)); per account, on the desktop and in the terminal |
 
 ## `~/.hexa`
@@ -40,6 +41,8 @@ Hexa's own folder beside Claude's. It is shared by every Claude profile on the m
     layout.json          the tabs and their cards
   themes/
     dusk.json            a pane theme: its name and colours by role
+  avatars/
+    kira/                your own art in Hexa's place: frames by mood, avatar.json with its name
   extensions/
     bitbucket/           an extension: everything about it here
       index.ts           the extension (TypeScript)
@@ -76,6 +79,33 @@ tracks see-through (`rgba`), state colours mid-tones, a hover card a dark pop-up
 the roles' text colours are drawn as given; under a daltonized terminal theme the states (success, warning, error,
 running) keep the terminal's own colours. Ask Claude for one ("make me a Hexa theme"): the `hexa-theme` skill
 shipped with Hexa writes it and checks its contrast.
+
+## Your own avatar art
+
+With Anime extras on, your own art can stand in Hexa's place: one folder in `~/.hexa/avatars/<name>/` (2–31 lowercase
+letters, digits and dashes), picked in Settings → Avatar art, per account. Hexa reads the folder every few seconds,
+no reload.
+
+```
+~/.hexa/avatars/kira/
+  avatar.json          {"name": "Kira"}
+  idle-1.webp          frames by mood, as Hexa's: <mood>-<n>.webp or .png, played in order
+  idle-2.webp
+  thinking-1.webp
+  …
+```
+
+- **Moods**: `idle` (at least), `listening`, `thinking`, `working-terminal`, `reading`, `searching`, `editing`,
+  `delegating`, `success`, `error`, `waiting-for-you`, `sleeping`, `prod`, `prod-read`, `agents`. A mood with no
+  frames shows `idle`; with no `idle`, the first mood there stands in.
+- **Size**: square frames, about 96 × 96; a mood's frames together under about 90 KB (the pane takes one picture of at
+  most 128 KB), else every other frame is left out.
+- **Name**: your art goes by the name in `avatar.json` (its greeting, the bubble by it, `/hexa-say`). Hexa's name is
+  hers: art named Hexa, in any spelling, goes by no name, and `/hexa avatars` says so. No name: no bubble, and the
+  greeting is a plain "hi".
+- **Where**: the desktop draws it. A terminal shows no picture for your art (Hexa's terminal picture is drawn from her
+  own art at build time); its words still show.
+- `/hexa avatars` lists the folders, their names and moods, and what is wrong in any.
 
 ## The layout: tabs and cards
 

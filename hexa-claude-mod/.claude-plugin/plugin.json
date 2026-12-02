@@ -1,6 +1,6 @@
 {
   "name": "hexa",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "A pane beside the Claude Code chat with everything your session touches: plan and progress, usage (Enterprise spend included), current pipeline and jobs, GitLab MRs with approvals, threads and Atlantis, Jira, links, connectors, a prod-role warning. Read-only. Optional anime avatar.",
   "types": "./types/index.d.ts",
   "engines": { "claude-code": ">=2.1.330" },
@@ -58,6 +58,12 @@
       "type": "string",
       "title": "Pane theme",
       "description": "The id of a pane theme in ~/.hexa/themes (Settings lists them); empty for Hexa's own colours.",
+      "default": ""
+    },
+    "avatarArt": {
+      "type": "string",
+      "title": "Avatar art",
+      "description": "The id of your own art in ~/.hexa/avatars (Settings lists it) drawn in Hexa's place, with its own name; empty for Hexa.",
       "default": ""
     }
   },

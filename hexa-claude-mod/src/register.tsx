@@ -3,7 +3,7 @@ import { DEFAULT_LAYOUT, LAYOUT_TOOL, addCards, hexaHome, layoutOp, layoutReport
 import { EXTENSION_EXAMPLES } from './config/extension-examples'
 import { customReport, syncCustom } from './config/custom'
 import type { Register } from 'claude-code'
-import { markEntrance, markTool, nudgeMood, say, setMood, toolKind } from './ui/avatar'
+import { avatarName, markEntrance, markTool, nudgeMood, say, setMood, toolKind } from './ui/avatar'
 import { noteMcpUse } from './account/access'
 import { noteAgentTool } from './work/agents'
 import { bandHook } from './ui/band'
@@ -23,6 +23,7 @@ import { forDesktop, forTerminal } from './pane/ui'
 import { statesKept, themed } from './pane/theme'
 import { paneThemeOf, pollThemes, readThemes, themesDir, themesReport } from './config/themes'
 import { THEME_EXAMPLES, themeExampleText } from './config/theme-examples'
+import { avatarsReport, pollAvatars, readAvatars } from './config/avatars'
 import { bisectSeconds, planBisect, planned, restOf, startBisect, stripTree, turnAt, turnNow } from './pane/strip'
 import type { Turn } from './pane/strip'
 import { againstLast, debugging, notePane, setDebug, renderedAt, sinceRender, treeDiff, traceLine, traceDue, traceText, noteScroll, paneReport } from './pane/memo'
@@ -34,7 +35,7 @@ import { noteAwsProfiles, noteUsage, prodNow } from './warn/prod'
 import { endRisk, noteRisk, riskOf } from './warn/risk'
 import { hexaOn, noteFocus, notePlan, noteRecap, paneClosed, refreshAll, startPane } from './session/session'
 import { CLI_AVATAR } from './shared/opts'
-import { AVATAR, BASE, OPT, RUNNING, loadOpts, setOpt } from './account/settings'
+import { BASE, OPT, RUNNING, loadOpts, setOpt } from './account/settings'
 import type { Opts } from './account/settings'
 import { setInteractive } from './account/usage'
 
@@ -54,10 +55,10 @@ export const register: Register = (on, options) => {
   markEntrance()
   // Every switch is off unless set on, but avatar speech is on unless set off.
   for (const k of Object.keys(BASE) as (keyof Opts)[])
-    (BASE as any)[k] = k === 'cliAvatar' ? (CLI_AVATAR.includes(o[k]) ? o[k] : 'auto') : k === 'paneTheme' ? (typeof o[k] === 'string' ? o[k] : '') : k === 'avatarSpeech' ? o[k] !== false : o[k] === true
+    (BASE as any)[k] = k === 'cliAvatar' ? (CLI_AVATAR.includes(o[k]) ? o[k] : 'auto') : k === 'paneTheme' || k === 'avatarArt' ? (typeof o[k] === 'string' ? o[k] : '') : k === 'avatarSpeech' ? o[k] !== false : o[k] === true
   for (const k of Object.keys(OPT) as (keyof typeof OPT)[]) (OPT as any)[k] = BASE[k]
   // /hexa on|off works either way; with the pane off it is all the mod does.
-  const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout | themes [add dusk] | extensions [add bitbucket | sync]' + DEMO_HINT + ' | debug [on | off | bisect]' }
+  const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout | themes [add dusk] | avatars | extensions [add bitbucket | sync]' + DEMO_HINT + ' | debug [on | off | bisect]' }
   on('command.run', { command: 'hexa' }, async ($, e) => {
     await loadOpts($)
     // Bare /hexa asks, the way the built-in pickers do.
@@ -88,6 +89,11 @@ export const register: Register = (on, options) => {
       }
       await pollThemes($)
       return { text: themesReport(await readThemes($), Object.keys(THEME_EXAMPLES)) }
+    }
+    // A person's own art in Hexa's place: what ~/.hexa/avatars holds and what was wrong in it.
+    if (arg === 'avatars') {
+      await pollAvatars($)
+      return { text: avatarsReport(await readAvatars($)) }
     }
     // Hexa's extensions: what ~/.hexa/extensions holds and what was wrong in it.
     // `add <id>` writes one of the examples Hexa ships (extension-examples.ts) into the folder; `sync` copies the
@@ -201,7 +207,7 @@ export const register: Register = (on, options) => {
     }
     const [text, sub, tone] = LINES[a] ?? [a || 'hi, I watch this session', '', 'grey']
     await say($, text, sub, tone)
-    return { text: `${AVATAR} says: ${text}` }
+    return { text: `${avatarName() || 'Your avatar'} says: ${text}` }
   })
 
   // Typing while the session holds a prod role: the avatar reminds you, at most every 10 s.

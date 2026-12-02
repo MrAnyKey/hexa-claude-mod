@@ -1,7 +1,6 @@
-import { WAKE_S, markEntrance } from '../ui/avatar'
+import { WAKE_S, avatarName, markEntrance } from '../ui/avatar'
 import { updateLive, updateMood, updateSpeak } from '../engine/state'
 import { OPT } from '../shared/opts'
-import { AVATAR } from '../account/settings'
 import { traceLine } from './memo'
 import { run } from '../engine/io'
 import { isWebAddress, isWindows, openArgs } from '../shared/urls'
@@ -108,7 +107,7 @@ export async function openUrl($: any, url: string) {
 export async function greet($: any) {
   if (OPT.showAvatar) return
   markEntrance()
-  await updateSpeak($, () => ({ text: `hi, I'm ${AVATAR}`, sub: 'I keep an eye on this session with you', tone: 'gold', at: Date.now() + WAKE_S * 1000 + 1500 }))
+  await updateSpeak($, () => ({ text: avatarName() ? `hi, I'm ${avatarName()}` : 'hi', sub: 'I keep an eye on this session with you', tone: 'gold', at: Date.now() + WAKE_S * 1000 + 1500 }))
   await updateMood($, () => ({ state: 'listening', at: Date.now() + WAKE_S * 1000 }))
 }
 
