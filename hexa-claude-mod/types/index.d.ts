@@ -188,6 +188,9 @@ export type SpAdvice = {
 export type SpContrib = { window: string; head: string; rows: { pct: number; text: string; detail?: string }[]; tops: string[] }
 // The pane's tabs and their cards (hooks/layout.ts), from ~/.hexa/config/layout.json.
 export type SpLayout = { tabs: { id: string; label: string; cards: string[] }[] }
+// A pane theme from ~/.hexa/themes (config/themes.ts): its id (the file's name), the name Settings shows, colours by role.
+export type SpThemeRole = 'plate' | 'line' | 'tip' | 'tipText' | 'tipDim' | 'track' | 'accent' | 'success' | 'warning' | 'error' | 'merged' | 'claude' | 'muted' | 'text'
+export type SpTheme = { id: string; label: string; colors: Partial<Record<SpThemeRole, string>> }
 // What Hexa itself is doing, as the pane shows it (engine/state.ts → live): its version and a newer one, an update,
 // a refresh, whether the pane is open, the person's name, the avatar's frames and sleep, the band's finish, the
 // account's options. Written by the module that knows; read by the render, so a change redraws on its own.
@@ -270,6 +273,8 @@ declare module 'claude-code' {
       subs: Shaped<SpAgent[]>
       live: Shaped<SpLive>
       layout: Shaped<{ layout: SpLayout; path: string; problems: string[]; mtime: number }>
+      // The pane themes in ~/.hexa/themes, what was wrong there, and the folder's names and times last read.
+      themes: Shaped<{ list: SpTheme[]; problems: string[]; dir: string; sig: string }>
       // Extensions' own data: extension id → key → one read (items.ts).
       items: Shaped<SpItems>
     }

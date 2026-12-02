@@ -27,6 +27,7 @@ accounts on one machine (a personal one and a company one in the desktop app) wo
 | Update automatically | off | puts in a new version as soon as the marketplace has one |
 | Nerd Font icons (`nerdFont`) | off | in a terminal whose font is a Nerd Font (MesloLGS NF, Cascadia Code NF, JetBrains Mono NF...), the pane's icons come from it; shown in Settings in the terminal only (fonts: [install.md](install.md#requirements)) |
 | Avatar size (`cliAvatar`) | auto | with Anime extras on, her picture in a terminal: `auto` (40 x 20 cells in a wide Now card, else 32 x 16), `large` (40 x 20 where it fits), `small` (32 x 16), `face` (her face as a kaomoji only); shown in Settings in the terminal only |
+| Pane theme (`paneTheme`) | Default | the pane's colours: Default (Hexa's own) or a theme from `~/.hexa/themes` ([below](#pane-themes)); per account, on the desktop and in the terminal |
 
 ## `~/.hexa`
 
@@ -37,12 +38,44 @@ Hexa's own folder beside Claude's. It is shared by every Claude profile on the m
 ~/.hexa/
   config/
     layout.json          the tabs and their cards
+  themes/
+    dusk.json            a pane theme: its name and colours by role
   extensions/
     bitbucket/           an extension: everything about it here
       index.ts           the extension (TypeScript)
       config.json        its settings
       token              its secret: Hexa reads it and sends it only to the extension's hosts
 ```
+
+## Pane themes
+
+A pane theme is one JSON file in `~/.hexa/themes`: `<name>.json`, its name the theme's id (2–31 lowercase letters,
+digits and dashes, starting with a letter). Settings → Pane theme lists Default and every theme there (per account);
+the picked one recolours the finished pane and the band above the prompt in one last pass, on the desktop and in the
+terminal. A role the theme leaves out keeps Hexa's colour, and the layout never changes. A theme is data, not code:
+Hexa only reads it, every few seconds, so a new or changed one needs no reload. `/hexa themes` lists them and says
+what is wrong in any (an unknown role, a colour not `#rrggbb`, or `rgba()` outside the fills `plate`, `line`, `track` and
+`tip`, broken JSON); `/hexa themes add dusk` writes an example that reads on both schemes.
+
+```json
+{ "label": "Dusk", "colors": { "plate": "rgba(150,110,200,0.10)", "accent": "#8a6fd6", "success": "#3a9474" } }
+```
+
+| Role | Where Hexa draws it |
+|---|---|
+| `plate` | tiles, insets and groups inside a card |
+| `line` | card borders |
+| `track` | the empty part of a bar, a ring or a spinner |
+| `tip`, `tipText`, `tipDim` | a hover card's plate, its text and its secondary text |
+| `accent` | links, presses, running, the open tab |
+| `success`, `warning`, `error`, `merged`, `claude` | the states' colours, in text and inside pictures (pills, rings, bars) |
+| `muted`, `text` | secondary and primary text |
+
+Hexa cannot tell whether the app shows a light or a dark scheme, so one theme is drawn on both: plates, lines and
+tracks see-through (`rgba`), state colours mid-tones, a hover card a dark pop-up. In a terminal there are no fills, and
+the roles' text colours are drawn as given; under a daltonized terminal theme the states (success, warning, error,
+running) keep the terminal's own colours. Ask Claude for one ("make me a Hexa theme"): the `hexa-theme` skill
+shipped with Hexa writes it and checks its contrast.
 
 ## The layout: tabs and cards
 

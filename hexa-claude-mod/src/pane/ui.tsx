@@ -73,6 +73,7 @@ const THEMED: Record<string, string> = {
   '#62c073': 'success', '#3fb6a8': 'success', '#ef6a5f': 'error', '#f2555a': 'error', '#e5a54b': 'warning', '#e8a33d': 'warning',
   '#d97757': 'claude', '#a985f0': 'merged', '#4fc1c9': 'suggestion', '#6a8ff0': 'suggestion',
 }
+const THEMED_GREY = new Set(Object.keys(THEMED).filter(k => THEMED[k] === 'inactive'))
 const fixed = (c: unknown) => typeof c === 'string' && /^(#|rgba?\()/.test(c)
 function noFill(o: any) {
   if (!o || !fixed(o.backgroundColor)) return o
@@ -90,6 +91,48 @@ export function forTerminal(n: any): any {
   const props = noFill({ ...n.props })
   if (n.type === 'Text' && typeof props.color === 'string' && THEMED[props.color.toLowerCase()]) props.color = THEMED[props.color.toLowerCase()]
   return { ...n, props, ...(n.hover ? { hover: noFill(n.hover) } : {}), ...(n.children ? { children: forTerminal(n.children) } : {}) }
+}
+
+// The finished tree for the desktop, light or dark: a mod cannot read which theme is on, so a text in a state's colour
+// takes the app's key for it (drawn dark on a light theme, light on a dark one), and a picture, which takes hex alone,
+// the state's mid-tone: its hue, darker, 3:1 or more on a plate over the light and the dark pane.
+export const STATE_KEY: Record<string, string> = Object.fromEntries(Object.entries(THEMED).filter(([k]) => k.startsWith('#') && !THEMED_GREY.has(k)))
+export const MID: Record<string, string> = {
+  '#4fc1c9': '#3e989f', '#6a8ff0': '#6689e6', '#62c073': '#4f9c5d', '#3fb6a8': '#369b8f', '#4cb782': '#419d70',
+  '#e5a54b': '#b5823b', '#e8a33d': '#b78130', '#e8b25c': '#ae8545', '#ef6a5f': '#e3655a', '#a985f0': '#9b7add', '#d97757': '#d07254',
+}
+const MID_RE = new RegExp(Object.keys(MID).join('|'), 'gi')
+// The same pictures come back every render (the avatar's frames run to 131072 characters): each source is swapped once.
+const midOf = new Map<string, string>()
+function midSource(src: string): string {
+  let out = midOf.get(src)
+  if (out === undefined) {
+    out = src.replace(MID_RE, (m: string) => MID[m.toLowerCase()]!)
+    if (midOf.size > 400) midOf.clear()
+    midOf.set(src, out)
+  }
+  return out
+}
+// A node with nothing to change comes back as it was.
+export function forDesktop(n: any): any {
+  if (n == null || typeof n !== 'object') return n
+  if (Array.isArray(n)) {
+    let changed = false
+    const out = n.map(c => {
+      const d = forDesktop(c)
+      if (d !== c) changed = true
+      return d
+    })
+    return changed ? out : n
+  }
+  let props = n.props
+  if (n.type === 'Text' && typeof props?.color === 'string' && STATE_KEY[props.color.toLowerCase()]) props = { ...props, color: STATE_KEY[props.color.toLowerCase()] }
+  if (n.type === 'Svg' && typeof props?.source === 'string') {
+    const src = midSource(props.source)
+    if (src !== props.source) props = { ...props, source: src }
+  }
+  const children = n.children ? forDesktop(n.children) : n.children
+  return props === n.props && children === n.children ? n : { ...n, props, children }
 }
 
 export const plain = (t: string) => t.replace(/[`*_]+/g, '').replace(/^#+\s*/, '').replace(/\s+/g, ' ').trim()
