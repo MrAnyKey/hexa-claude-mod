@@ -161,7 +161,14 @@ export let ART = ''
 export let OWN_ART = false
 export let OWN_NAME = ''
 // The name the avatar goes by: Hexa's, the own art's, or none.
-export const avatarName = () => (OWN_ART ? OWN_NAME : 'Hexa')
+// The picked art's name while its frames are not loaded (Anime extras off): null for Hexa or none picked.
+let PICKED: string | null = null
+export const avatarName = () => (OWN_ART ? OWN_NAME : PICKED ?? 'Hexa')
+// From the poller, with Anime extras on or off: the picked art's name, so a greeting says it before its frames load.
+export async function noteArtName($: any) {
+  const own = OPT.avatarArt ? ownAvatarOf((await readAvatars($).catch(() => null))?.list, OPT.avatarArt) : null
+  PICKED = own ? own.name : null
+}
 
 // A data URI's type by the file's extension.
 const MIME: Record<string, string> = { webp: 'image/webp', png: 'image/png' }
