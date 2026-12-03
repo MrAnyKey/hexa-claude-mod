@@ -1,4 +1,4 @@
-import { avatarName, loadPet, showPet } from '../ui/avatar'
+import { avatarName, loadPet, noteArtName, showPet } from '../ui/avatar'
 import { PANE_NATIVE } from '../shared/constants'
 import { updateLive, updateSpeak } from '../engine/state'
 
@@ -38,6 +38,7 @@ export async function setOpt($: any, field: keyof Opts, value: boolean | string)
   if (field === 'sessionPane' && value === true && !BASE.sessionPane) return setGlobal($, 'sessionPane', true)
   await loadOpts($)
   if (field === 'sessionPane' && !RUNNING) await $.ui.close({ id: PANE_NATIVE }).catch(() => {})
+  if (field === 'avatarArt') await noteArtName($)
   if ((field === 'showAvatar' && value === true) || (field === 'avatarArt' && OPT.showAvatar)) await showPet($)
   // with Anime extras off too: the art's name is what a later greeting says
   else if (field === 'avatarArt') await loadPet($)

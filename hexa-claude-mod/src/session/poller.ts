@@ -1,5 +1,5 @@
 import { checkAccess, fetchMe } from '../account/access'
-import { checkSleep, loadPet, say, showPet } from '../ui/avatar'
+import { checkSleep, loadPet, noteArtName, say, showPet } from '../ui/avatar'
 import { pollAgents } from '../work/agents'
 import { pollJobs } from '../work/children'
 import { pollLayout } from '../config/layout'
@@ -141,7 +141,11 @@ function run($: any, name: TaskName, info: any, force = false): Promise<unknown>
     case 'termTheme': return pollTermTheme($)
     case 'themes': return pollThemes($)
     // the picked art's frames and name follow its folder (and the terminal's greeting its name)
-    case 'avatars': return pollAvatars($).then(async () => (OPT.showAvatar && (await loadPet($)) ? showPet($) : undefined))
+    case 'avatars':
+      return pollAvatars($).then(async () => {
+        await noteArtName($)
+        if (OPT.showAvatar && (await loadPet($))) await showPet($)
+      })
     case 'custom': return pollCustom($)
     case 'agents': return pollAgents($)
     case 'mrs': return force ? refreshMrs($) : pollMrs($)
