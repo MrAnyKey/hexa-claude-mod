@@ -5,7 +5,7 @@ import { forgeOf, keyOf, prUrl, refOf } from '../ext/core/git/refs'
 import { REPO_ICON, ago, clip, ruleSvg } from '../ui/draw'
 import { MR_BUCKETS, mrBucket } from '../shared/view'
 import type { Cx } from './context'
-import { MR_ICON, PLAN_ICON } from './icons'
+import { MR_ICON, PLAN_ICON, iconPillSrc } from './icons'
 import { BOX, LOOK } from './ui'
 
 const repoOf = (t: { project: string }) => t.project.split('/').pop() ?? t.project
@@ -61,25 +61,35 @@ export function mrsCard(cx: Cx) {
       const ap = sn?.approvals
       // Approvals and comments always show: amber while something is owed, green otherwise.
       // Required approvals count only eligible approvers: GitLab's approvals_left says how many remain.
-      const apPill = !sn ? null : ap && ap.required > 0 && ap.left > 0 ? IconPill(`p-${k}-ap`, 'approve', `${Math.max(0, ap.required - ap.left)}/${ap.required}`, 'amber') : IconPill(`p-${k}-ap`, 'approve', '', 'green')
+      const apOwed = ap && ap.required > 0 && ap.left > 0
+      const apText = apOwed ? `${Math.max(0, ap.required - ap.left)}/${ap.required}` : ''
+      const apPill = !sn ? null : IconPill(`p-${k}-ap`, 'approve', apText, apOwed ? 'amber' : 'green')
       const ms = sn?.mergeStatus ?? ''
       const MERGE: Record<string, [string, string]> = { mergeable: ['mergeable', 'green'], conflict: ['conflict', 'red'], need_rebase: ['needs rebase', 'amber'], draft_status: ['draft', 'grey'], blocked_status: ['blocked', 'red'], requested_changes: ['changes requested', 'red'] }
       // Ready means mergeable and Waiting means not yet: say only what's out of the ordinary.
       const mp = ms === 'mergeable' || bid === 'ready' || bid === 'approval' ? (MERGE[ms] && ms !== 'mergeable' ? MERGE[ms] : null) : MERGE[ms] ?? null
       if (mp) facts.push(Pill(`p-${k}-m`, mp[0], mp[1]))
       const total = sn ? Math.max(sn.threadsTotal ?? 0, sn.threads.length) : 0
-      const cmPill = !sn ? null : sn.threads.length ? IconPill(`p-${k}-t`, 'comment', `${total - sn.threads.length}/${total}`, 'amber') : IconPill(`p-${k}-t`, 'comment', '', 'green')
-      // Fixed slots so the icons line up in columns down the card; state pills sit left of them.
-      const slot = (key: string, node: any) => (
-        <Box key={key} width={7} flexShrink={0} flexDirection="row" justifyContent="flex-end">
+      const cmText = sn?.threads.length ? `${total - sn.threads.length}/${total}` : ''
+      const cmPill = !sn ? null : IconPill(`p-${k}-t`, 'comment', cmText, cmText ? 'amber' : 'green')
+      // Fixed slots so the icons line up in columns down the card; state pills sit left of them. A slot is never
+      // narrower than its own pill (a count such as 10/12 is wider than the column), and in a narrow pane (a VS Code
+      // panel of 42 cells) it is just its pill: the columns give way, no pill lies over another.
+      const narrow = !cx.term && innerCols < 50
+      const slot = (key: string, node: any, px: number) => (
+        <Box key={key} width={narrow ? Math.ceil(px / 7.5) : Math.max(7, Math.ceil(px / 7.5))} flexShrink={0} flexDirection="row" justifyContent="flex-end">
           {node}
         </Box>
       )
+      const age = sn ? Age(`mr-${k}-age`, ago(sn.updatedAt || sn.fetchedAt)) : null
+      // The age rides with the pills, so a narrow pane puts them on one line under the title; a block too wide even
+      // there wraps inside itself rather than run past the edge.
       const pill = sn ? (
-        <Box key={`p-${k}`} {...BOX.fixedRow}>
+        <Box key={`p-${k}`} {...BOX.fixedRow} flexShrink={1} minWidth={0} flexWrap="wrap" rowGap={LOOK.air}>
           {facts}
-          {slot(`p-${k}-s1`, apPill)}
-          {slot(`p-${k}-s2`, cmPill)}
+          {slot(`p-${k}-s1`, apPill, iconPillSrc('approve', apText, 'amber').w)}
+          {slot(`p-${k}-s2`, cmPill, iconPillSrc('comment', cmText, 'amber').w)}
+          {age}
         </Box>
       ) : null
       // One line per MR; pressing its repo or title opens the pipeline and every job under it.
@@ -87,11 +97,12 @@ export function mrsCard(cx: Cx) {
       // A request that could not be read shows a grey circle, never the last status as if it were current.
       const pst = fresh === 'failed' ? 'none' : sn?.jobs.length ? (ACTIVE.test(sn.pipelineStatus) && sn.pipelineStatus !== 'pending' ? 'running' : sn.pipelineStatus) : ''
       const open = isOpen(`mrjobs-${k}`)
+      // in a narrow pane its pills and age go on a line under the title rather than past the edge
       rows.push(
         Row(`mr-${k}`, [
           Col(`mr-${k}-m`, 2, pst ? StatusCircle(`mr-${k}-pm`, pst) : S(`mr-${k}-pm`, MR_ICON('#a0a0a0'), 14, 14, 'merge request')),
           Col(`mr-${k}-r`, refCols, <Link key={`mr-${k}-l`} href={url} label={refOf(t)} />),
-          <Box key={`mr-${k}-f${open ? 1 : 0}`} {...BOX.grow}>
+          <Box key={`mr-${k}-f${open ? 1 : 0}`} width={0} {...BOX.grow}>
             {sn?.jobs.length ? (
               <Button key={`mr-${k.replace(/[^A-Za-z0-9_-]/g, '_')}-tb`} plain hover={LOOK.noChip} onPress={flip(`mrjobs-${k}`)}>
                 <Text>{clip(`${open ? '▾' : '▸'} ${sn.title || repoOf(t)}`, Math.max(12, innerCols - 8 - refCols - 24))}</Text>
@@ -102,8 +113,8 @@ export function mrsCard(cx: Cx) {
           </Box>,
           // Not read yet (just found, or put back from the transcript after a reload): say so, not a bare row.
           !sn ? T(`mr-${k}-rd`, 'reading…', { size: 'footnote', color: 'subtle' }) : fresh ? T(`mr-${k}-fr`, fresh === 'failed' ? 'unavailable' : `read ${ago(sn!.fetchedAt)} ago`, { size: 'footnote', color: 'subtle' }) : pill,
-          sn ? Age(`mr-${k}-age`, ago(sn.updatedAt || sn.fetchedAt)) : null,
-        ], { pad: 3 }),
+          fresh ? age : null,
+        ], { pad: 3, wrap: true }),
       )
       if (!sn) continue
       if (open && sn.jobs.length) {

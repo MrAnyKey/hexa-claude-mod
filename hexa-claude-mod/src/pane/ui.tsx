@@ -212,13 +212,16 @@ export function paneUi(resolved: any, fold: Folds, term = false, nerd = false) {
   // several lines (a title and lines under it) is one hover group (`scope`): its lines have no air between them
   // (`under` on the lines under the title, `more` on all but the last, with ItemEnd for the air at its foot).
   // `top`: the cells sit on the row's first line (a mark beside a title with a line under it), not in its middle.
-  const Row = (key: string, cells: any[], opts: { group?: boolean; hover?: boolean; pad?: number; scope?: string; under?: boolean; more?: boolean; top?: boolean } = {}) => (
+  // `wrap`: what does not fit goes on a second line, in a narrow pane only: the row's text part must have a zero basis
+  // (`width={0}` with a grow), so the cells after it wrap only when they do not fit beside an empty text.
+  const Row = (key: string, cells: any[], opts: { group?: boolean; hover?: boolean; pad?: number; scope?: string; under?: boolean; more?: boolean; top?: boolean; wrap?: boolean } = {}) => (
     <Box
       key={key}
       position="relative"
       flexDirection="row"
       alignItems={opts.top ? 'flex-start' : 'center'}
       columnGap={1}
+      {...(opts.wrap ? { flexWrap: 'wrap', rowGap: LOOK.air } : {})}
       paddingLeft={opts.pad ?? (DEEP.test(key) ? 5 : NESTED.test(key) ? 3 : 1)}
       paddingRight={1}
       paddingY={0}

@@ -133,12 +133,13 @@ export function nowCard(cx: Cx) {
             return <Svg key="now-name" source={src} alt={nm} width={W} height={20} />
           })()
         : null,
-      <Box key="now-tb" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row">
+      <Box key="now-tb" width={0} flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row">
         {TitleToggle('now-tt', fc.title || 'This session', 'card-now', 'heading')}
       </Box>,
       prodPill,
       <Button key="now-refresh" plain dimColor hover={LOOK.noChip} onPress={cx.act.refresh}>{cx.live.refreshing ? '…' : '↻'}</Button>,
-    ], { hover: false, ...(beside ? { pad: 0 } : {}) })
+      // in a narrow pane (beside her, 42 cells) the pill and ↻ go on a second line rather than past the edge
+    ], { hover: false, wrap: true, ...(beside ? { pad: 0 } : {}) })
   // folded, the card shows its title row alone
   const folded = titleRow(false)
   const nowRows: any[] = [folded]
