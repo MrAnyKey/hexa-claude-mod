@@ -35,8 +35,8 @@ export function settingsCard(cx: Cx) {
   const Label = (key: string, label: string, dim: boolean) => (
     <Box key={`${key}-lb`} position="relative" flexDirection="row" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
       {T(`${key}-t`, label, { size: 'footnote', color: dim ? 'inactive' : 'text' })}
-      {TIP[key] ? S(`${key}-tr`, INFO, 14, 14, TIP[key]) : null}
-      {TIP[key] ? (
+      {TIP[key] ? cx.TipRing(`${key}-tip`, key, () => S(`${key}-tr`, INFO, 14, 14, TIP[key]!)) : null}
+      {TIP[key] && cx.overlays ? (
         <Box position="absolute" bottom={1} left={0} width={TIP_W} display="none" hover={{ display: 'flex' }} paddingX={1} paddingY={LOOK.air} backgroundColor={LOOK.raised}>
           <Text key={`${key}-tt`} size="footnote" color={LOOK.tipDim}>{TIP[key]}</Text>
         </Box>
@@ -46,6 +46,8 @@ export function settingsCard(cx: Cx) {
   // `say`: a line under the row for a moment that matters (the pane's close confirm), not a description.
   const SRow = (key: string, label: string, right: any, dim = false, say?: string) => [
     Row(key, [Col(`${key}-i`, 2, null), Flex(`${key}-l`, Label(key, label, dim)), right], { hover: false }),
+    // without overlays (VS Code) its tip, opened by a press on ⓘ, under the row
+    TIP[key] ? cx.TipFlow(key, [{ text: TIP[key]! }]) : null,
     say ? Row(`${key}-sub`, [Col(`${key}-si`, 2, null), T(`${key}-st`, say, { size: 'caption', color: 'inactive' })], { hover: false }) : null,
   ]
   // On the terminal a choice is a radio pair, ● the one set: `[ On ] [ Off ]` did not say which.

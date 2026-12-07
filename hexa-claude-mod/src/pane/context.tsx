@@ -25,6 +25,9 @@ export async function paneContext($: any, e: any, read?: World) {
   // answered "no main view here"), so there a title stays plain text.
   const canView = e?.surface !== 'desktop'
   const term = e?.surface === 'terminal'
+  // Whether the surface draws a Box's position and hover: VS Code's webview drops position, top, left and hover, so
+  // nothing there may lie over other rows or wait for a pointer (a tip opens on a press, her words are a line).
+  const overlays = e?.surface !== 'vscode'
   const Svg = term ? null : resolved.Svg ?? null
   // The World: the session's own, or the demo's scenario (world/read.ts). The cards read it through these names.
   const world = read ?? (await readWorld($))
@@ -46,6 +49,16 @@ export async function paneContext($: any, e: any, read?: World) {
   const act = {
     fold: flip,
     setFolds: (patch: Record<string, boolean>) => () => updateFold($, f => ({ ...f, ...patch })),
+    // A tip opened by a press (where hover is not drawn): one at a time, a press on the open one closes it. `card`: the
+    // fold of the card whose header holds the ⓘ, opened with the tip (a folded card would hide it).
+    tip: (id: string, card?: string) => () =>
+      updateFold($, f => {
+        const next: Record<string, boolean> = {}
+        for (const [k, v] of Object.entries(f)) next[k] = k.startsWith('tip:') ? false : v
+        next[`tip:${id}`] = !f[`tip:${id}`]
+        if (card && next[`tip:${id}`]) next[card] = true
+        return next
+      }),
     tab: (id: string) => () => updateTab($, () => ({ id, at: Date.now() })),
     refresh: () => refreshNow($),
     reload: () => reloadMod($),
@@ -72,8 +85,39 @@ export async function paneContext($: any, e: any, read?: World) {
     </Button>
   )
   const Link = term ? TermLink : RawLink
-  const ui = paneUi(resolved, { defaults, isOpen, flip }, term, world.settings.nerdFont)
+  const ui = paneUi(resolved, { defaults, isOpen, flip }, term, world.settings.nerdFont, overlays)
   const { Row, Col, StatusCircle, T } = ui
+  // An ⓘ tip. With overlays its card lies over the rows above on hover (each card draws it); without them (VS Code)
+  // the ⓘ is a press and the open tip is a block in the flow under its row (`TipFlow`), the pane's own colours.
+  // The box around the press is keyed by whether it is open, so the focus goes with a redraw (see `Fold`).
+  const tipOpen = (id: string) => !overlays && !!folds[`tip:${id}`]
+  const TipRing = (key: string, id: string, ring: () => any, card?: string) =>
+    overlays ? ring() : (
+      <Box key={`${key}-p${tipOpen(id) ? 1 : 0}`} flexDirection="row" flexShrink={0}>
+        <Button key={`${key}-b`} plain hover={LOOK.noChip} onPress={act.tip(id, card)}>
+          <Text size="footnote" color={tipOpen(id) ? 'text' : 'subtle'}>ⓘ</Text>
+        </Button>
+      </Box>
+    )
+  type TipLine = { text: string; strong?: boolean; mono?: boolean }
+  // A paragraph a line, a line of air between them; a formula's lines (mono, in a row) one block.
+  const tipGroups = (lines: TipLine[]) =>
+    lines.reduce<TipLine[][]>((gs, l) => (l.mono && gs.at(-1)?.[0]?.mono ? (gs.at(-1)!.push(l), gs) : [...gs, [l]]), [])
+  const tipLine = (key: string, l: TipLine) => (
+    <Text key={key} size="footnote" color={l.strong ? 'text' : 'subtle'} weight={l.strong ? 'semibold' : undefined} mono={l.mono}>{l.text}</Text>
+  )
+  const TipFlow = (id: string, lines: TipLine[]) =>
+    !tipOpen(id) ? null : (
+      <Box key={`tip-open-${id}`} flexDirection="column" rowGap={1} paddingX={LOOK.gutter + 1} paddingY={LOOK.air}>
+        {tipGroups(lines).map((g, gi) =>
+          g.length === 1 ? (
+            tipLine(`tip-open-${id}-${gi}`, g[0]!)
+          ) : (
+            <Box key={`tip-open-${id}-${gi}`} flexDirection="column">{g.map((l, n) => tipLine(`tip-open-${id}-${gi}-${n}`, l))}</Box>
+          ),
+        )}
+      </Box>
+    )
 
   // A pipeline's stages in the order they first come, each with its jobs.
   const stagesOf = (jobs: MrJob[]) => [...new Set(jobs.map(j => j.stage))].map(name => ({ name, jobs: jobs.filter(j => j.stage === name) }))
@@ -120,7 +164,7 @@ export async function paneContext($: any, e: any, read?: World) {
   }
   const blocks: any[][] = []
   return {
-    world, act, canView, surface: e?.surface as string | undefined, bodyCols: Number((e?.props as any)?.bodyColumns ?? 0), cr, ag, kids, risks, tokens, subsAll, layout, live, demo, Box, Text, Button, Link, Progress, Raster, Image, Svg, themes: world.themes, avatars: world.avatars, list, snaps, work, workKeys, lnk, tix, order, acc, aws, u, c, pl, md, fc, prod, innerCols, fit, defaults, isOpen, flip,
+    world, act, canView, overlays, tipOpen, TipRing, TipFlow, surface: e?.surface as string | undefined, bodyCols: Number((e?.props as any)?.bodyColumns ?? 0), cr, ag, kids, risks, tokens, subsAll, layout, live, demo, Box, Text, Button, Link, Progress, Raster, Image, Svg, themes: world.themes, avatars: world.avatars, list, snaps, work, workKeys, lnk, tix, order, acc, aws, u, c, pl, md, fc, prod, innerCols, fit, defaults, isOpen, flip,
     ...ui,
     stagesOf, PipeSummary, StatusRow, JobRow, blocks,
   }

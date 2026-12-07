@@ -8,7 +8,7 @@ import { money } from '../account/usage'
 import { hotCount, hotRisk } from '../warn/risk'
 import { demoQuiet } from '../world/demo'
 import { BOX, LOOK } from './ui'
-import { withBadge } from './badge'
+import { pictureWithBadge, withBadge } from './badge'
 import { tileReset } from '../shared/band'
 import { glyphOf } from './glyphs'
 
@@ -18,6 +18,9 @@ function toolBadge(logo: string): string {
   const inner = logo.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4" fill="#1e1e1e" stroke="#3a3a3a" stroke-width="1.2"/><g transform="translate(5.5 5.5) scale(0.54)">${inner}</g></svg>`
 }
+
+// The most characters the pane takes in one Svg.
+const SVG_MAX = 131_072
 
 const FABLE_SHOWN_AT = 70
 
@@ -44,8 +47,8 @@ export function nowCard(cx: Cx) {
   const fresh = sp0 && Date.now() - sp0.at < SPEAK_MS ? sp0 : null
   // Her cloud with Anime extras on; with them off, the same words as one line under the tiles. The VS Code extension
   // draws no position, top or left (its webview lays every Box in the flow), so a cloud over the rows would fall under
-  // the card there: VS Code gets the line too.
-  const overlays = cx.surface !== 'vscode'
+  // the card there: VS Code gets the line too, while her speech is on (off, her words show nowhere, as on the desktop).
+  const overlays = cx.overlays
   const speaking = avatarOn && overlays && cx.world.settings.avatarSpeech ? fresh : null
   const saying = !avatarOn || (!overlays && cx.world.settings.avatarSpeech) ? fresh : null
   // The title's pill: the worst of the prod context and the risky actions of the last minutes (risk.ts), red first,
@@ -188,13 +191,19 @@ export function nowCard(cx: Cx) {
     mood = petState
     const sisters = petState === 'agents' ? sistersSvg(sisterList, LOGOS) : null
     const intro = !dw && Date.now() - loadedAt < INTRO_MS
-    const picture = () =>
-      intro
-        ? S('now-pet-s', entrance(petState, loadedAt), 100, 100, 'avatar: appears')
-        : S('now-pet-s', (petState === 'agents' && sisters) || PET[petState] || PET.idle!, 100, 100, petState === 'agents' ? `avatar: with ${sisterList.length} ${sisterList.length === 1 ? 'sister' : 'sisters'}` : `avatar: ${petState}`)
     // The tool she works with, a badge up by her head while she is on it.
     // Not while she comes in: a new element beside her picture restarts its animation, and she rose in again.
     const badgeTool = !intro && md0.tool && LOGOS[md0.tool] && !['idle', 'sleeping'].includes(petState) && quiet < 60_000 ? md0.tool : ''
+    // Where a Box cannot be placed over her (VS Code), the badge is drawn into her picture instead of a box of its own.
+    const her = (petState === 'agents' && sisters) || PET[petState] || PET.idle!
+    // ...while the picture stays within the pane's 131072 characters an Svg may hold (her sisters' frames are fitted to
+    // it without this badge): past it the badge is left out, never her.
+    const withTool = !overlays && badgeTool ? pictureWithBadge(her, toolBadge(LOGOS[badgeTool]!), badgeTool) : ''
+    const inPicture = !!withTool && withTool.length <= SVG_MAX
+    const picture = () =>
+      intro
+        ? S('now-pet-s', entrance(petState, loadedAt), 100, 100, 'avatar: appears')
+        : S('now-pet-s', inPicture ? withTool : her, 100, 100, `${petState === 'agents' ? `avatar: with ${sisterList.length} ${sisterList.length === 1 ? 'sister' : 'sisters'}` : `avatar: ${petState}`}${inPicture ? `, working with ${badgeTool}` : ''}`)
     if (avatarOn && PET.idle && !cx.term) {
       // Where pictures are drawn she stands in the flow, left of a column of the title and the tiles: the card holds her
       // whole height whatever a row measures (20 px on the desktop, ~18.5 in VS Code) and needs no offset to lift her
@@ -204,7 +213,7 @@ export function nowCard(cx: Cx) {
         <Box key="now-head" flexDirection="row" alignItems="flex-start" columnGap={1} paddingLeft={LOOK.gutter}>
           <Box key="now-pet" position="relative" width={13} {...BOX.fixed} flexDirection="column">
             {picture()}
-            {badgeTool ? (
+            {badgeTool && overlays ? (
               <Box key="now-pet-b" position="absolute" top={0} left={10}>
                 {S('now-pet-bs', toolBadge(LOGOS[badgeTool]!), 24, 24, `working with ${badgeTool}`)}
               </Box>
