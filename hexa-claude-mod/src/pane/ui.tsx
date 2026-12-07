@@ -60,9 +60,9 @@ export const BOX = {
   spacer: { flexGrow: 1 },
   gap: { height: 1 },
   // A block within a card at the card's gutter, the same air above as every row (the tiles, the ask).
-  section: { flexDirection: 'column', columnGap: LOOK.gap, paddingX: LOOK.gutter, width: '100%' },
+  section: { flexDirection: 'column', columnGap: LOOK.gap, paddingX: LOOK.gutter },
   // A filled plate inside a section (a tile, the ask box).
-  inset: { flexDirection: 'column', columnGap: LOOK.gap, paddingX: LOOK.gutter, paddingY: LOOK.air, backgroundColor: LOOK.inset, width: '100%' },
+  inset: { flexDirection: 'column', columnGap: LOOK.gap, paddingX: LOOK.gutter, paddingY: LOOK.air, backgroundColor: LOOK.inset },
 } as const
 
 // The finished tree for the terminal, dark or light: every colour the pane names becomes the theme's own (greys
@@ -138,7 +138,8 @@ export function forDesktop(n: any): any {
 export const plain = (t: string) => t.replace(/[`*_]+/g, '').replace(/^#+\s*/, '').replace(/\s+/g, ' ').trim()
 const cardId = (key: string) => `card-${key.replace(/^[hc]-/, '')}`
 
-export function paneUi(resolved: any, fold: Folds, term = false, nerd = false) {
+// `overlays`: false where the surface draws no position, hover or see-through fill (VS Code's webview).
+export function paneUi(resolved: any, fold: Folds, term = false, nerd = false, overlays = true) {
   const { Box, Text, Button } = resolved
   // The terminal draws no pictures (its table hands out a fragment for Svg): its marks are coloured glyphs, and a mark
   // it cannot draw leaves no blank column.
@@ -212,19 +213,21 @@ export function paneUi(resolved: any, fold: Folds, term = false, nerd = false) {
   // several lines (a title and lines under it) is one hover group (`scope`): its lines have no air between them
   // (`under` on the lines under the title, `more` on all but the last, with ItemEnd for the air at its foot).
   // `top`: the cells sit on the row's first line (a mark beside a title with a line under it), not in its middle.
-  const Row = (key: string, cells: any[], opts: { group?: boolean; hover?: boolean; pad?: number; scope?: string; under?: boolean; more?: boolean; top?: boolean } = {}) => (
+  // `wrap`: what does not fit goes on a second line, in a narrow pane only: the row's text part must have a zero basis
+  // (`width={0}` with a grow), so the cells after it wrap only when they do not fit beside an empty text.
+  const Row = (key: string, cells: any[], opts: { group?: boolean; hover?: boolean; pad?: number; scope?: string; under?: boolean; more?: boolean; top?: boolean; wrap?: boolean } = {}) => (
     <Box
       key={key}
       position="relative"
       flexDirection="row"
       alignItems={opts.top ? 'flex-start' : 'center'}
       columnGap={1}
+      {...(opts.wrap ? { flexWrap: 'wrap', rowGap: LOOK.air } : {})}
       paddingLeft={opts.pad ?? (DEEP.test(key) ? 5 : NESTED.test(key) ? 3 : 1)}
       paddingRight={1}
       paddingY={0}
       paddingTop={opts.under ? 0 : LOOK.air}
       paddingBottom={/^cpf-/.test(key) ? 'sm' : opts.more ? 0 : LOOK.air}
-      width="100%"
       backgroundColor={opts.group ? LOOK.group : undefined}
       hover={opts.group ? undefined : opts.scope ? { scope: opts.scope, backgroundColor: LOOK.hover } : opts.hover === false ? undefined : { backgroundColor: LOOK.hover }}
     >
@@ -244,7 +247,9 @@ export function paneUi(resolved: any, fold: Folds, term = false, nerd = false) {
   ]
   // A figure on a filled plate: its label (text, or a node of its own), the value, the line under it and maybe one more.
   const Tile = (key: string, label: any, value: string, sub: string, color?: string, more?: string) => (
-    <Box key={key} width={0} {...BOX.growCol} paddingLeft={term ? 0 : LOOK.gutter} paddingY={LOOK.air} backgroundColor={term ? undefined : LOOK.inset}>
+    // No fill where it is not drawn (VS Code drops a see-through one): there a fill also gives a button inside it (a tip's
+    // ⓘ) a button's frame.
+    <Box key={key} width={0} {...BOX.growCol} paddingLeft={term ? 0 : LOOK.gutter} paddingY={LOOK.air} backgroundColor={term || !overlays ? undefined : LOOK.inset}>
       {typeof label === 'string' ? <Text size="caption" color="subtle" wrap="truncate-end">{label}</Text> : label}
       <Text size="footnote" weight="semibold" tabular color={color ?? 'text'} wrap="truncate-end">{value}</Text>
       <Text size="caption" color="subtle" tabular wrap="truncate-end">{sub}</Text>
@@ -256,7 +261,7 @@ export function paneUi(resolved: any, fold: Folds, term = false, nerd = false) {
   // around a Button that flips something is keyed by what it flipped: a press draws it anew and the focus goes with it.
   // A fold row is itself the control: the whole line presses, no separate Show button.
   const Fold = (key: string, label: string, id: string) => (
-    <Box key={`${key}-${isOpen(id) ? 1 : 0}`} width="100%" flexDirection="column" paddingLeft={NESTED.test(key) ? 3 : 1} paddingRight={1} paddingY={LOOK.air}>
+    <Box key={`${key}-${isOpen(id) ? 1 : 0}`} flexDirection="column" paddingLeft={NESTED.test(key) ? 3 : 1} paddingRight={1} paddingY={LOOK.air}>
       <Button key={`${key}-b`} plain hover={LOOK.noChip} onPress={flip(id)}>
         <Text size="footnote" color="subtle">{`${isOpen(id) ? '▾' : '▸'}  ${label}`}</Text>
       </Button>

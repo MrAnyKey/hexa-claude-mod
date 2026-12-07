@@ -8,7 +8,7 @@ import { money } from '../account/usage'
 import { hotCount, hotRisk } from '../warn/risk'
 import { demoQuiet } from '../world/demo'
 import { BOX, LOOK } from './ui'
-import { withBadge } from './badge'
+import { pictureWithBadge, withBadge } from './badge'
 import { tileReset } from '../shared/band'
 import { glyphOf } from './glyphs'
 
@@ -18,6 +18,9 @@ function toolBadge(logo: string): string {
   const inner = logo.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4" fill="#1e1e1e" stroke="#3a3a3a" stroke-width="1.2"/><g transform="translate(5.5 5.5) scale(0.54)">${inner}</g></svg>`
 }
+
+// The most characters the pane takes in one Svg.
+const SVG_MAX = 131_072
 
 const FABLE_SHOWN_AT = 70
 
@@ -42,9 +45,12 @@ export function nowCard(cx: Cx) {
   const avatarOn = cx.world.settings.showAvatar && !!Svg
   const sp0 = cx.world.speak
   const fresh = sp0 && Date.now() - sp0.at < SPEAK_MS ? sp0 : null
-  // Her cloud with Anime extras on; with them off, the same words as one line under the tiles.
-  const speaking = avatarOn && cx.world.settings.avatarSpeech ? fresh : null
-  const saying = !avatarOn ? fresh : null
+  // Her cloud with Anime extras on; with them off, the same words as one line under the tiles. The VS Code extension
+  // draws no position, top or left (its webview lays every Box in the flow), so a cloud over the rows would fall under
+  // the card there: VS Code gets the line too, while her speech is on (off, her words show nowhere, as on the desktop).
+  const overlays = cx.overlays
+  const speaking = avatarOn && overlays && cx.world.settings.avatarSpeech ? fresh : null
+  const saying = !avatarOn || (!overlays && cx.world.settings.avatarSpeech) ? fresh : null
   // The title's pill: the worst of the prod context and the risky actions of the last minutes (risk.ts), red first,
   // with how many more there were. The pill (and her cloud) is the whole warning: no list of past ones.
   const hot = hotRisk(cx.risks)
@@ -111,10 +117,13 @@ export function nowCard(cx: Cx) {
   let mood: string | null = null
   // the tiles, for the terminal's layout beside her (two by two)
   let tileList: any[] = []
-  const nowRows: any[] = [
+  // The title row. `beside`: it stands right of her picture (the head of the card on a surface that draws pictures),
+  // so it keeps no room for her and no inset of its own; else it keeps 13 cells for her where she has tiles to stand by
+  // (folded, or while her frames load) and none without them, with Anime extras off or on the terminal.
+  const titleRow = (beside: boolean) =>
     Row('now-t', [
-      // Room for the avatar's head, which rises from the tile below into this row.
-      avatarOn || !cx.term ? <Box key="now-mark" width={c && avatarOn ? 13 : 0} {...BOX.fixed} /> : null,
+      // Room for the avatar's head beside the title.
+      !beside && (avatarOn || !cx.term) ? <Box key="now-mark" width={c && avatarOn ? 13 : 0} {...BOX.fixed} /> : null,
       // Her name in a small speech bubble, its tail pointing back at her: a gold plate with dark letters, which reads on
       // a light and a dark theme alike (a dark plate stood out as a dark blot on a light one).
       // own art may go by no name (Hexa's name is hers): then no bubble
@@ -130,13 +139,16 @@ export function nowCard(cx: Cx) {
             return <Svg key="now-name" source={src} alt={nm} width={W} height={20} />
           })()
         : null,
-      <Box key="now-tb" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row">
+      <Box key="now-tb" width={0} flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row">
         {TitleToggle('now-tt', fc.title || 'This session', 'card-now', 'heading')}
       </Box>,
       prodPill,
       <Button key="now-refresh" plain dimColor hover={LOOK.noChip} onPress={cx.act.refresh}>{cx.live.refreshing ? '…' : '↻'}</Button>,
-    ], { hover: false }),
-  ]
+      // in a narrow pane (beside her, 42 cells) the pill and ↻ go on a second line rather than past the edge
+    ], { hover: false, wrap: true, ...(beside ? { pad: 0 } : {}) })
+  // folded, the card shows its title row alone
+  const folded = titleRow(false)
+  const nowRows: any[] = [folded]
   if (c) {
     const LIMIT_NAME: Record<string, string> = { five_hour: '5-hour', seven_day: 'Weekly', seven_day_opus: 'Weekly Opus', seven_day_sonnet: 'Weekly Sonnet', seven_day_fable: 'Weekly Fable', spend_limit: 'Spend' }
     const tiles: any[] = []
@@ -179,30 +191,52 @@ export function nowCard(cx: Cx) {
     mood = petState
     const sisters = petState === 'agents' ? sistersSvg(sisterList, LOGOS) : null
     const intro = !dw && Date.now() - loadedAt < INTRO_MS
-    nowRows.push(
-      <Box key="now-tiles" position="relative" {...BOX.section} {...(cx.term ? { columnGap: 2 } : {})} flexDirection="row" paddingTop={avatarOn ? "sm" : 0}>
-        {/* The avatar is larger than its tile and rises above it. */}
-        {avatarOn && PET.idle ? (
-            <Box key="now-pet" position="relative" width={13} height={3} {...BOX.fixed} backgroundColor={LOOK.inset}>
-              <Box key="now-pet-a" position="absolute" top={-2} left={0}>
-                {intro
-                  ? S('now-pet-s', entrance(petState, loadedAt), 100, 100, 'avatar: appears')
-                  : S('now-pet-s', (petState === 'agents' && sisters) || PET[petState] || PET.idle!, 100, 100, petState === 'agents' ? `avatar: with ${sisterList.length} ${sisterList.length === 1 ? 'sister' : 'sisters'}` : `avatar: ${petState}`)}
+    // The tool she works with, a badge up by her head while she is on it.
+    // Not while she comes in: a new element beside her picture restarts its animation, and she rose in again.
+    const badgeTool = !intro && md0.tool && LOGOS[md0.tool] && !['idle', 'sleeping'].includes(petState) && quiet < 60_000 ? md0.tool : ''
+    // Where a Box cannot be placed over her (VS Code), the badge is drawn into her picture instead of a box of its own.
+    const her = (petState === 'agents' && sisters) || PET[petState] || PET.idle!
+    // ...while the picture stays within the pane's 131072 characters an Svg may hold (her sisters' frames are fitted to
+    // it without this badge): past it the badge is left out, never her.
+    const withTool = !overlays && badgeTool ? pictureWithBadge(her, toolBadge(LOGOS[badgeTool]!), badgeTool) : ''
+    const inPicture = !!withTool && withTool.length <= SVG_MAX
+    const picture = () =>
+      intro
+        ? S('now-pet-s', entrance(petState, loadedAt), 100, 100, 'avatar: appears')
+        : S('now-pet-s', inPicture ? withTool : her, 100, 100, `${petState === 'agents' ? `avatar: with ${sisterList.length} ${sisterList.length === 1 ? 'sister' : 'sisters'}` : `avatar: ${petState}`}${inPicture ? `, working with ${badgeTool}` : ''}`)
+    if (avatarOn && PET.idle && !cx.term) {
+      // Where pictures are drawn she stands in the flow, left of a column of the title and the tiles: the card holds her
+      // whole height whatever a row measures (20 px on the desktop, ~18.5 in VS Code) and needs no offset to lift her
+      // (VS Code drew her at a slot's top as if a negative offset were not there: nothing here may count on one). The
+      // rows under the tiles start below her.
+      nowRows[0] = (
+        <Box key="now-head" flexDirection="row" alignItems="flex-start" columnGap={1} paddingLeft={LOOK.gutter}>
+          <Box key="now-pet" position="relative" width={13} {...BOX.fixed} flexDirection="column">
+            {picture()}
+            {badgeTool && overlays ? (
+              <Box key="now-pet-b" position="absolute" top={0} left={10}>
+                {S('now-pet-bs', toolBadge(LOGOS[badgeTool]!), 24, 24, `working with ${badgeTool}`)}
               </Box>
-              {/* The tool she works with, a badge up by her head while she is on it. */}
-              {/* Not while she comes in: a new element beside her picture restarts its animation, and she rose in again. */}
-              {!intro && md0.tool && LOGOS[md0.tool] && !['idle', 'sleeping'].includes(petState) && quiet < 60_000 ? (
-                <Box key="now-pet-b" position="absolute" top={-2} left={10}>
-                  {S('now-pet-bs', toolBadge(LOGOS[md0.tool]!), 24, 24, `working with ${md0.tool}`)}
-                </Box>
-              ) : null}
+            ) : null}
+          </Box>
+          <Box key="now-head-r" {...BOX.growCol}>
+            {titleRow(true)}
+            <Box key="now-tiles" {...BOX.section} paddingLeft={0} flexDirection="row" paddingTop="sm">
+              {tiles}
             </Box>
-        ) : null}
-        {tiles}
-      </Box>,
-    )
+          </Box>
+        </Box>
+      )
+    } else
+      // No picture here (Anime extras off, the terminal, which draws her beside the card's rows, or her frames not
+      // loaded yet): the tiles.
+      nowRows.push(
+        <Box key="now-tiles" position="relative" {...BOX.section} {...(cx.term ? { columnGap: 2 } : {})} flexDirection="row" paddingTop={avatarOn ? 'sm' : 0}>
+          {tiles}
+        </Box>,
+      )
   }
-  // A newer mod on disk: below the tiles, clear of the avatar that rises above them; one press reloads it.
+  // A newer mod on disk: below the tiles and her picture; one press reloads it.
   const newer = dw ? '' : cx.live.newer
   const update = cx.world.update
   // A line in its colour and its press as one plain word after it: the desktop drops the colour of a Button's label,
@@ -289,7 +323,7 @@ export function nowCard(cx: Cx) {
   if (!prod && kube)
     nowRows.push(Row('now-kube', [Col('now-kube-m', 2, Mark('now-kube', 'Kube')), Flex('now-kube-f', T('now-kube-t', `${kube.detail} / ${kube.extra ?? 'default'}`, { size: 'footnote', mono: true, color: 'inactive' }))], { hover: false }))
   defaults['card-now'] = true
-  // Which made-up scenario the pane shows (/hexa demo): below the tiles, clear of the avatar that rises above them.
+  // Which made-up scenario the pane shows (/hexa demo): below the tiles and her picture.
   if (cx.demo && !demoQuiet)
     nowRows.push(
       Row('now-demo', [T('now-demo-t', `Demo ${cx.demo.index + 1}/${cx.demo.count}${cx.demo.held ? ' held' : ''} · ${cx.demo.name} · /hexa demo stops it`, { size: 'footnote', color: 'warning' })], { hover: false }),
@@ -359,7 +393,7 @@ export function nowCard(cx: Cx) {
   if (herOn && !her) nowRows.splice(1, 0, Row('now-face', [T('now-face-k', FACES[face] ?? FACES.idle!, { color: faceColor })], { hover: false }))
   blocks.push([
     <Box key="c-now-w" position="relative" flexDirection="column">
-      {Card('c-now', isOpen('card-now', true) ? withHer(nowRows) : nowRows.slice(0, 1))}
+      {Card('c-now', isOpen('card-now', true) ? withHer(nowRows) : [folded])}
       {/* drawn after the card, so it sits over the rows under the tiles */}
       {isOpen('card-now', true) && avatarOn ? prodDialog : null}
     </Box>,

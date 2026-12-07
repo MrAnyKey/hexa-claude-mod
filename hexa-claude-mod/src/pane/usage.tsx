@@ -256,12 +256,18 @@ export function usageCard(cx: Cx) {
   // above (nothing moves). Hover only: the label stays plain text (a Button draws its own font and insets it), an
   // Svg cannot be pressed, and a card's own button cannot be reached (the card goes when the pointer leaves the label).
   const TIP_W = Math.max(24, cols - 2 * LOOK.gutter - 1)
-  const Ring = (id: string) => S(`tip-${id}-r`, INFO, 14, 14, `what ${TIPS[id]?.name ?? ''} is`)
+  // `card`: a header's ⓘ opens its card with the tip, the tip being drawn among the card's rows
+  const Ring = (id: string, card?: string) => cx.TipRing(`tip-${id}`, id, () => S(`tip-${id}-r`, INFO, 14, 14, `what ${TIPS[id]?.name ?? ''} is`), card)
+  // Without overlays (VS Code) the open tip, in the flow under its row: the same words as the hover card.
+  const Flow = (id: string) => {
+    const tip = TIPS[id]
+    return tip ? cx.TipFlow(id, [{ text: tip.short, strong: true }, ...tip.lines.map(text => ({ text })), ...tip.formula.map(l => ({ text: indent(l), mono: true }))]) : null
+  }
   // `scope`: revealed by the hover group its label lights (a card placed elsewhere, e.g. across the tiles); without,
   // by its parent's hover. `width` absent: the card spans `left` to `right`.
   const HoverCard = (id: string, place: { top?: number; bottom?: number; left?: number; right?: number }, scope?: string) => {
     const tip = TIPS[id]
-    if (!tip) return null
+    if (!tip || !cx.overlays) return null
     return (
       <Box position="absolute" {...place} {...(scope ? {} : { width: TIP_W })} display="none" hover={scope ? { scope, display: 'flex' } : { display: 'flex' }} flexDirection="column" rowGap={1} paddingX={1} paddingY={LOOK.air} backgroundColor={LOOK.raised}>
         <Text key={`tip-${id}-s`} size="footnote" weight="semibold" color={LOOK.tipText}>{tip.short}</Text>
@@ -284,9 +290,9 @@ export function usageCard(cx: Cx) {
     </Box>
   )
   // On a card's header: the ring alone, its card opening upward over the card above (the pane's bottom would clip it).
-  const HeadTip = (id: string) => (
+  const HeadTip = (id: string, card: string) => (
     <Box key={`tip-${id}-k`} position="relative" flexDirection="row" flexShrink={0}>
-      {Ring(id)}
+      {Ring(id, `card-${card}`)}
       {HoverCard(id, { bottom: 1, right: 0 })}
     </Box>
   )
@@ -323,8 +329,8 @@ export function usageCard(cx: Cx) {
   // the whole row), opening upward and leftward from the ring, the width of the Usage tips.
   const HintTip = (k: string, hint: Hint) => (
     <Box key={`${k}-tip`} position="relative" flexDirection="row" flexShrink={0}>
-      {S(`${k}-tip-r`, INFO, 14, 14, `what ${hint.title} is made of`)}
-      {HintCard(k, hint)}
+      {cx.TipRing(`${k}-tip`, `hint-${hint.key}`, () => S(`${k}-tip-r`, INFO, 14, 14, `what ${hint.title} is made of`))}
+      {cx.overlays ? HintCard(k, hint) : null}
     </Box>
   )
   const HintCard = (k: string, hint: Hint) => (
@@ -335,6 +341,13 @@ export function usageCard(cx: Cx) {
       {hint.fix ? <Text key={`${k}-k3`} size="footnote" color={LOOK.tipText}><Text color={LOOK.tipDim}>Fix  </Text><Text mono>{hint.fix.cmd}</Text><Text>{`  ${hint.fix.text}`}</Text></Text> : null}
     </Box>
   )
+  // Without overlays (VS Code) a hint's detail opens under its item: the same words as its hover card.
+  const HintFlow = (k: string, hint: Hint) =>
+    cx.TipFlow(`hint-${hint.key}`, [
+      ...(hint.usd > 0 ? [{ text: `${money(hint.usd)} · ${pct(hint.share)} of this session`, strong: true }] : []),
+      { text: `${hint.facts.charAt(0).toUpperCase()}${hint.facts.slice(1)}. ${hint.why}` },
+      ...(hint.fix ? [{ text: `Fix  ${hint.fix.cmd}  ${hint.fix.text}` }] : []),
+    ])
   // Claude's own figure (/cost). It counts the engine's current process only; the rows below price every reply.
   const total = c?.usd ?? 0
   // Every reply of the session and its subagents, priced as Claude prices them: the whole session, restarts and all.
@@ -387,11 +400,15 @@ export function usageCard(cx: Cx) {
   }
   const summary = [
     <Box key="us-tiles" {...BOX.section} flexDirection="row">{tiles}</Box>,
+    Flow('cost'),
+    Flow('hit'),
+    Flow('ctx'),
     // the chart is a picture: where the engine gives no Svg element it is left out whole, its title too; the terminal
     // draws it as one line of block glyphs
     series.some(v => v > 0) && (Svg || cx.term) ? (
       <Box key="us-sp-w" flexDirection="column" position="relative" width="100%">
         {Row('us-sp-l', [Flex('us-sp-lf', TipLabel('chart', 'Last 3 h · cost per hour', -LOOK.gutter, 'footnote'))], { hover: false, more: true })}
+        {Flow('chart')}
         {/* A plain picture: an interactive one (a frame the desktop draws) pulls the wheel scroll back inside the pane, a
             fixed box around it did not help. The labels on its points are the pane's own: one band per point laid
             over the chart, each revealing its label above the chart on hover, as the Usage tips do. */}
@@ -440,7 +457,7 @@ export function usageCard(cx: Cx) {
       const quiet = hint.kind === 'away'
       // The whole item lights as one; its detail opens from the ring ⓘ by its $ alone.
       rows.push(
-        <Box key={k} position="relative" flexDirection="row" alignItems="center" width="100%" height={3} paddingRight={1} hover={{ backgroundColor: LOOK.hover }}>
+        <Box key={k} position="relative" flexDirection="row" alignItems="center" height={3} paddingRight={1} hover={{ backgroundColor: LOOK.hover }}>
           <Box key={`${k}-col`} flexDirection="column" justifyContent="center" flexGrow={1} flexShrink={1} minWidth={0}>
           {Row(`${k}-t`, [
             Col(`${k}-c`, 2, cx.term ? <Text key={`${k}-d`} color={HINT[hint.kind]}>■</Text> : S(`${k}-d`, sq(HINT[hint.kind]), 8, 8, hint.kind)),
@@ -458,6 +475,7 @@ export function usageCard(cx: Cx) {
           {AskSlot(`${k}-u`, hint.fix ? `hint:${hint.key}` : null, hint.title, () => hintPrompt(hint, replies))}
         </Box>,
       )
+      rows.push(HintFlow(k, hint))
     })
     // The account's own suggestions from /usage, every session on this machine: under a rule, a line that says whose
     // they are, then each window folded (the pane is the session's; the account's comes second).
@@ -471,7 +489,7 @@ export function usageCard(cx: Cx) {
         const body = () => [
           // Each suggestion one hover target, like a hint: its "Ask Claude ›" shows beside its % while it is hovered.
           ...w.rows.map((r, ri) => (
-            <Box key={`${k}-r${ri}-w`} position="relative" flexDirection="row" alignItems="center" width="100%" paddingRight={1} hover={{ backgroundColor: LOOK.hover }}>
+            <Box key={`${k}-r${ri}-w`} position="relative" flexDirection="row" alignItems="center" paddingRight={1} hover={{ backgroundColor: LOOK.hover }}>
               <Box key={`${k}-r${ri}-col`} flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
               {Row(`${k}-r${ri}`, [Col(`${k}-r${ri}-c`, 2, null), Flex(`${k}-r${ri}-f`, T(`${k}-r${ri}-t`, r.text, { size: 'footnote', wrap: 'wrap' })), Fig(`${k}-r${ri}-p`, 6, T(`${k}-r${ri}-pt`, `${r.pct}%`, { size: 'footnote', tabular: true }))], { pad: 1, hover: false, more: true })}
               {handedNow(`usage:${w.window}:${r.text}`)
@@ -491,9 +509,9 @@ export function usageCard(cx: Cx) {
     const saved = costly.reduce((a, h) => a + h.usd, 0)
     const head = Header('h-us-adv', null, 'How it’s used', [
       acts.length ? T('h-us-adv-s', `${acts.length} hint${acts.length > 1 ? 's' : ''}${costly.length ? ` · ${money(saved)} of ${money(replies)}` : ''}`, { size: 'footnote', color: 'subtle' }) : null,
-      HeadTip('advice'),
+      HeadTip('advice', 'us-adv'),
     ].filter(Boolean))
-    out.push([Card('c-us-adv', rows, head)])
+    out.push([Card('c-us-adv', [Flow('advice'), ...rows].filter(Boolean), head)])
   }
 
   // ---------- 2. where the money went: the session's own thread and each subagent, biggest first
@@ -544,7 +562,7 @@ export function usageCard(cx: Cx) {
     }
     const unpriced = [tokens, ...ag.map((a: SpAgent) => a.usage)].some(t => t?.unpriced)
     rows.push(Row('us-m-note', [Flex('us-m-nf', T('us-m-nt', `Priced from each reply’s tokens at API rates${unpriced ? '; a model without a price is left out' : ''}. Cost above is Claude’s own count, which can lose part of the session when its engine restarts; “from transcripts” counts every reply.`, { size: 'footnote', color: 'subtle' }))], { hover: false }))
-    out.push([Card('c-us-money', rows, Header('h-us-money', null, 'Where the money went', [HeadTip('money')]))])
+    out.push([Card('c-us-money', [Flow('money'), ...rows].filter(Boolean), Header('h-us-money', null, 'Where the money went', [HeadTip('money', 'us-money')]))])
   }
 
   // ---------- by model: the same $ by model family
@@ -575,7 +593,7 @@ export function usageCard(cx: Cx) {
     rows.push(
       Row('us-k-verdict', [Flex('us-k-vf', <Text key="us-k-vt" size="footnote" wrap="truncate-end"><Text color={works ? GREEN : AMBER}>{works ? 'Cache works' : 'Cache hit is low'}</Text><Text color="subtle">{works ? ` · it served ${pct(hit ?? 0)} of the input` : ` · ${pct(hit ?? 0)} of the input came from the cache`}</Text></Text>)], { hover: false }),
     )
-    out.push([Card('c-us-tok', rows, Header('h-us-tok', null, 'Tokens', [HeadTip('tokens')]))])
+    out.push([Card('c-us-tok', [Flow('tokens'), ...rows].filter(Boolean), Header('h-us-tok', null, 'Tokens', [HeadTip('tokens', 'us-tok')]))])
   }
 
   // ---------- 4. the sessions it started: tokens only
@@ -590,7 +608,7 @@ export function usageCard(cx: Cx) {
         T(`${k}-uh`, [s.subsUsd ? `${money(s.subsUsd)} subagents` : '', `${kTok(inputOf(s.usage))} in / ${kTok(s.usage.output)} out`, h != null ? `cache ${pct(h)}` : ''].filter(Boolean).join(' · '), { size: 'footnote', tabular: true, color: lowHit(s.usage) ? AMBER : 'subtle' }),
       ]))
     })
-    out.push([Card('c-us-kids', rows, Header('h-us-kids', null, 'Sessions it started', [HeadTip('kids')]))])
+    out.push([Card('c-us-kids', [Flow('kids'), ...rows].filter(Boolean), Header('h-us-kids', null, 'Sessions it started', [HeadTip('kids', 'us-kids')]))])
   }
   blocks.push(...out)
 }

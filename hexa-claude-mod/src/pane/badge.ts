@@ -61,3 +61,17 @@ export function withBadge(grid: { columns: number; rows: number; cells: string }
   cache.set(key, out)
   return out
 }
+
+// Her picture with the badge of the tool she works with drawn into it, at its top right by her head, where the
+// desktop lays its badge box (left 10 cells of a 13-cell slot, 24 px of 100): for a surface that draws no position
+// (VS Code), so nothing of it depends on one. The badge's own drawing nested at three quarters across, a quarter wide.
+export function pictureWithBadge(picture: string, badge: string, tool: string): string {
+  const vb = /viewBox="([\d.\s-]+)"/.exec(picture)?.[1]?.trim().split(/\s+/).map(Number) ?? [0, 0, 96, 96]
+  const [x0 = 0, y0 = 0, w = 96] = vb
+  const size = Math.round(w * 0.24 * 10) / 10
+  const inner = badge.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')
+  const name = tool.replace(/[^\w .+-]/g, '')
+  const at = `<svg data-badge="${name}" x="${x0 + Math.round(w * 0.75 * 10) / 10}" y="${y0}" width="${size}" height="${size}" viewBox="0 0 24 24">${inner}</svg>`
+  // a function, so a `$` in a logo is never read as a replacement pattern
+  return picture.replace(/<\/svg>\s*$/, () => `${at}</svg>`)
+}
