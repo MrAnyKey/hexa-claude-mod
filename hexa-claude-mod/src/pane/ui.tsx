@@ -60,9 +60,9 @@ export const BOX = {
   spacer: { flexGrow: 1 },
   gap: { height: 1 },
   // A block within a card at the card's gutter, the same air above as every row (the tiles, the ask).
-  section: { flexDirection: 'column', columnGap: LOOK.gap, paddingX: LOOK.gutter, width: '100%' },
+  section: { flexDirection: 'column', columnGap: LOOK.gap, paddingX: LOOK.gutter },
   // A filled plate inside a section (a tile, the ask box).
-  inset: { flexDirection: 'column', columnGap: LOOK.gap, paddingX: LOOK.gutter, paddingY: LOOK.air, backgroundColor: LOOK.inset, width: '100%' },
+  inset: { flexDirection: 'column', columnGap: LOOK.gap, paddingX: LOOK.gutter, paddingY: LOOK.air, backgroundColor: LOOK.inset },
 } as const
 
 // The finished tree for the terminal, dark or light: every colour the pane names becomes the theme's own (greys
@@ -227,7 +227,6 @@ export function paneUi(resolved: any, fold: Folds, term = false, nerd = false) {
       paddingY={0}
       paddingTop={opts.under ? 0 : LOOK.air}
       paddingBottom={/^cpf-/.test(key) ? 'sm' : opts.more ? 0 : LOOK.air}
-      width="100%"
       backgroundColor={opts.group ? LOOK.group : undefined}
       hover={opts.group ? undefined : opts.scope ? { scope: opts.scope, backgroundColor: LOOK.hover } : opts.hover === false ? undefined : { backgroundColor: LOOK.hover }}
     >
@@ -259,7 +258,7 @@ export function paneUi(resolved: any, fold: Folds, term = false, nerd = false) {
   // around a Button that flips something is keyed by what it flipped: a press draws it anew and the focus goes with it.
   // A fold row is itself the control: the whole line presses, no separate Show button.
   const Fold = (key: string, label: string, id: string) => (
-    <Box key={`${key}-${isOpen(id) ? 1 : 0}`} width="100%" flexDirection="column" paddingLeft={NESTED.test(key) ? 3 : 1} paddingRight={1} paddingY={LOOK.air}>
+    <Box key={`${key}-${isOpen(id) ? 1 : 0}`} flexDirection="column" paddingLeft={NESTED.test(key) ? 3 : 1} paddingRight={1} paddingY={LOOK.air}>
       <Button key={`${key}-b`} plain hover={LOOK.noChip} onPress={flip(id)}>
         <Text size="footnote" color="subtle">{`${isOpen(id) ? '▾' : '▸'}  ${label}`}</Text>
       </Button>

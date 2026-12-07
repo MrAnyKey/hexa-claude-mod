@@ -42,9 +42,12 @@ export function nowCard(cx: Cx) {
   const avatarOn = cx.world.settings.showAvatar && !!Svg
   const sp0 = cx.world.speak
   const fresh = sp0 && Date.now() - sp0.at < SPEAK_MS ? sp0 : null
-  // Her cloud with Anime extras on; with them off, the same words as one line under the tiles.
-  const speaking = avatarOn && cx.world.settings.avatarSpeech ? fresh : null
-  const saying = !avatarOn ? fresh : null
+  // Her cloud with Anime extras on; with them off, the same words as one line under the tiles. The VS Code extension
+  // draws no position, top or left (its webview lays every Box in the flow), so a cloud over the rows would fall under
+  // the card there: VS Code gets the line too.
+  const overlays = cx.surface !== 'vscode'
+  const speaking = avatarOn && overlays && cx.world.settings.avatarSpeech ? fresh : null
+  const saying = !avatarOn || (!overlays && cx.world.settings.avatarSpeech) ? fresh : null
   // The title's pill: the worst of the prod context and the risky actions of the last minutes (risk.ts), red first,
   // with how many more there were. The pill (and her cloud) is the whole warning: no list of past ones.
   const hot = hotRisk(cx.risks)
@@ -198,7 +201,7 @@ export function nowCard(cx: Cx) {
       // (VS Code drew her at a slot's top as if a negative offset were not there: nothing here may count on one). The
       // rows under the tiles start below her.
       nowRows[0] = (
-        <Box key="now-head" flexDirection="row" alignItems="flex-start" columnGap={1} paddingLeft={LOOK.gutter} width="100%">
+        <Box key="now-head" flexDirection="row" alignItems="flex-start" columnGap={1} paddingLeft={LOOK.gutter}>
           <Box key="now-pet" position="relative" width={13} {...BOX.fixed} flexDirection="column">
             {picture()}
             {badgeTool ? (

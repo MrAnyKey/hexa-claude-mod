@@ -45,7 +45,7 @@ export function mrsCard(cx: Cx) {
         )
       else if (Svg)
         rows.push(
-          <Box key={`hr-${k}`} paddingX={1} width="100%">
+          <Box key={`hr-${k}`} paddingX={1}>
             {Wide(`hr-${k}-s`, ruleSvg(), 8, 'divider')}
           </Box>,
         )

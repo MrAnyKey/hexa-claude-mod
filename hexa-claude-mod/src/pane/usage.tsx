@@ -440,7 +440,7 @@ export function usageCard(cx: Cx) {
       const quiet = hint.kind === 'away'
       // The whole item lights as one; its detail opens from the ring ⓘ by its $ alone.
       rows.push(
-        <Box key={k} position="relative" flexDirection="row" alignItems="center" width="100%" height={3} paddingRight={1} hover={{ backgroundColor: LOOK.hover }}>
+        <Box key={k} position="relative" flexDirection="row" alignItems="center" height={3} paddingRight={1} hover={{ backgroundColor: LOOK.hover }}>
           <Box key={`${k}-col`} flexDirection="column" justifyContent="center" flexGrow={1} flexShrink={1} minWidth={0}>
           {Row(`${k}-t`, [
             Col(`${k}-c`, 2, cx.term ? <Text key={`${k}-d`} color={HINT[hint.kind]}>■</Text> : S(`${k}-d`, sq(HINT[hint.kind]), 8, 8, hint.kind)),
@@ -471,7 +471,7 @@ export function usageCard(cx: Cx) {
         const body = () => [
           // Each suggestion one hover target, like a hint: its "Ask Claude ›" shows beside its % while it is hovered.
           ...w.rows.map((r, ri) => (
-            <Box key={`${k}-r${ri}-w`} position="relative" flexDirection="row" alignItems="center" width="100%" paddingRight={1} hover={{ backgroundColor: LOOK.hover }}>
+            <Box key={`${k}-r${ri}-w`} position="relative" flexDirection="row" alignItems="center" paddingRight={1} hover={{ backgroundColor: LOOK.hover }}>
               <Box key={`${k}-r${ri}-col`} flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
               {Row(`${k}-r${ri}`, [Col(`${k}-r${ri}-c`, 2, null), Flex(`${k}-r${ri}-f`, T(`${k}-r${ri}-t`, r.text, { size: 'footnote', wrap: 'wrap' })), Fig(`${k}-r${ri}-p`, 6, T(`${k}-r${ri}-pt`, `${r.pct}%`, { size: 'footnote', tabular: true }))], { pad: 1, hover: false, more: true })}
               {handedNow(`usage:${w.window}:${r.text}`)
