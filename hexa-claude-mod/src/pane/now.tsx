@@ -153,21 +153,27 @@ export function nowCard(cx: Cx) {
     const LIMIT_NAME: Record<string, string> = { five_hour: '5-hour', seven_day: 'Weekly', seven_day_opus: 'Weekly Opus', seven_day_sonnet: 'Weekly Sonnet', seven_day_fable: 'Weekly Fable', spend_limit: 'Spend' }
     const tiles: any[] = []
     tileList = tiles
-    tiles.push(Tile('now-tile-session', 'Session', `$${c.usd.toFixed(2)} est.`, [dur(Date.now() - c.startedAt), c.plan].filter(Boolean).join(' · ')))
+    // each tile's words, so the two beside her can be drawn again for a narrow pane and with ▸
+    const tileArgs: [string, string, string, string, string?][] = []
+    const addTile = (...a: [string, string, string, string, string?]) => {
+      tileArgs.push(a)
+      tiles.push(Tile(...a))
+    }
+    addTile('now-tile-session', 'Session', `$${c.usd.toFixed(2)} est.`, [dur(Date.now() - c.startedAt), c.plan].filter(Boolean).join(' · '))
     for (const l of c.limits ?? []) {
       // The weekly Fable limit shows only once it runs low (the warning level).
       if (l.kind === 'seven_day_fable' && l.pct < FABLE_SHOWN_AT) continue
       const reset = l.resetsAt ? new Date(l.resetsAt) : null
       // the day too when it is not today, as the band says it (desktop and terminal alike)
       const sub = tileReset(l.resetsAt, Date.now(), cx.term)
-      tiles.push(Tile(`now-tile-${l.kind}`, LIMIT_NAME[l.kind] ?? l.kind.replace(/_/g, ' '), `${Math.round(l.pct)}% used`, sub, l.pct >= 90 ? 'error' : l.pct >= 70 ? 'warning' : undefined))
+      addTile(`now-tile-${l.kind}`, LIMIT_NAME[l.kind] ?? l.kind.replace(/_/g, ' '), `${Math.round(l.pct)}% used`, sub, l.pct >= 90 ? 'error' : l.pct >= 70 ? 'warning' : undefined)
     }
     // Enterprise spend or extra usage: the month's spend against the org's limit
     const ex = c.extra
     if (ex && (ex.enabled || ex.used != null)) {
       const pct = ex.pct != null ? Math.round(ex.pct) : ex.limit ? Math.round(((ex.used ?? 0) / ex.limit) * 100) : null
       const value = ex.used != null ? (ex.limit ? `${money(ex.used, ex.currency)} of ${money(ex.limit, ex.currency)}` : money(ex.used, ex.currency)) : pct != null ? `${pct}% used` : 'on'
-      tiles.push(Tile('now-tile-extra', /enterprise/i.test(c.plan ?? '') ? 'Monthly spend' : 'Extra usage', value, pct != null ? (cx.term ? `${pct}% of month` : `${pct}% of the month\u2019s limit`) : 'this month', pct != null && pct >= 90 ? 'error' : pct != null && pct >= 70 ? 'warning' : undefined))
+      addTile('now-tile-extra', /enterprise/i.test(c.plan ?? '') ? 'Monthly spend' : 'Extra usage', value, pct != null ? (cx.term ? `${pct}% of month` : `${pct}% of the month\u2019s limit`) : 'this month', pct != null && pct >= 90 ? 'error' : pct != null && pct >= 70 ? 'warning' : undefined)
     }
     // Hexa takes the first tile; idle after a quiet minute, asleep after ten.
     const md0 = cx.world.mood
@@ -208,7 +214,51 @@ export function nowCard(cx: Cx) {
       // Where pictures are drawn she stands in the flow, left of a column of the title and the tiles: the card holds her
       // whole height whatever a row measures (20 px on the desktop, ~18.5 in VS Code) and needs no offset to lift her
       // (VS Code drew her at a slot's top as if a negative offset were not there: nothing here may count on one). The
-      // rows under the tiles start below her.
+      // rows under the tiles start below her. Beside her two tiles, the session and the first limit (extra usage where
+      // the report has no limit, and then nothing waits behind ▸); on a personal plan
+      // the other limits are a row of tiles of their own under her, shown by ▸ on the second tile (an organisation's plan
+      // has two tiles in all).
+      const personal = !/enterprise/i.test(c.plan ?? '')
+      const under = personal ? tiles.slice(2) : []
+      const moreOpen = isOpen('now-tiles-more', false)
+      // every tile in a box of one kind, so tiles and the room left in a row share one width
+      const cellOf = (key: string, t: any) => (
+        <Box key={`${key}-w`} position="relative" width={0} flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row">
+          {t}
+        </Box>
+      )
+      // Narrower than 50 cells the two say it short ("$3.75", "36m", "49%"), and ▸ (more limits) stands on the second
+      // one's name line in the flow, as in VS Code, which places no box over another; wider it is laid over that tile's
+      // right edge half way down, where it moves nothing.
+      const narrow = innerCols < 50
+      const inFlow = narrow || !overlays
+      const toggle = (
+        <Button key="now-tile-more-b" plain hover={LOOK.noChip} onPress={cx.act.fold('now-tiles-more')}>
+          <Text size="caption" color="subtle">{moreOpen ? '▾' : '▸'}</Text>
+        </Button>
+      )
+      const beside = !personal
+        ? [...tiles]
+        : tileArgs.slice(0, 2).map(([key, label, value, sub, tone], i) => {
+            const v = narrow ? value.replace(/ (used|est\.)$/, '') : value
+            const u = narrow ? sub.split(' · ')[0]! : sub
+            const more = i === 1 && under.length
+            const head = more && inFlow ? (
+              <Box key={`${key}-lb`} flexDirection="row" flexWrap="nowrap" alignItems="center" minWidth={0}>
+                <Box key={`${key}-lt`} flexShrink={1} minWidth={0}><Text size="caption" color="subtle" wrap="truncate-end">{label}</Text></Box>
+                <Box key={`${key}-lg`} {...BOX.spacer} />
+                <Box key={`${key}-la`} {...BOX.fixed}>{toggle}</Box>
+              </Box>
+            ) : label
+            return cellOf(key, [
+              Tile(key, head, v, u, tone),
+              more && !inFlow ? (
+                <Box key="now-tile-more" position="absolute" top={1} right={0} flexDirection="row">
+                  {toggle}
+                </Box>
+              ) : null,
+            ])
+          })
       nowRows[0] = (
         <Box key="now-head" flexDirection="row" alignItems="flex-start" columnGap={1} paddingLeft={LOOK.gutter}>
           <Box key="now-pet" position="relative" width={13} {...BOX.fixed} flexDirection="column">
@@ -222,11 +272,26 @@ export function nowCard(cx: Cx) {
           <Box key="now-head-r" {...BOX.growCol}>
             {titleRow(true)}
             <Box key="now-tiles" {...BOX.section} paddingLeft={0} flexDirection="row" paddingTop="sm">
-              {tiles}
+              {beside}
             </Box>
           </Box>
         </Box>
       )
+      if (under.length && moreOpen) {
+        // as many a row as hold their words (about 16 cells a tile: "Extra usage", "$207 of $500"), the rows of one width
+        const per = Math.max(1, Math.min(under.length, Math.floor((innerCols - 1) / 16)))
+        const rows = Array.from({ length: Math.ceil(under.length / per) }, (_, i) => under.slice(i * per, (i + 1) * per))
+        nowRows.push(
+          <Box key="now-tiles-under" {...BOX.section} flexDirection="column" rowGap="sm" paddingTop="sm">
+            {rows.map((r, i) => (
+              <Box key={`now-tiles-under-${i}`} flexDirection="row" flexWrap="nowrap" columnGap={LOOK.gap}>
+                {r.map((t: any, j: number) => cellOf(`now-tiles-under-${i}-${j}`, t))}
+                {r.length < per ? Array.from({ length: per - r.length }, (_, e) => cellOf(`now-tiles-under-${i}-e${e}`, null)) : null}
+              </Box>
+            ))}
+          </Box>,
+        )
+      }
     } else
       // No picture here (Anime extras off, the terminal, which draws her beside the card's rows, or her frames not
       // loaded yet): the tiles.
