@@ -8,7 +8,7 @@ import { hotRisk } from '../warn/risk'
 import { kubeLately, prodInfo } from '../warn/prod'
 import { workItems } from '../shared/view'
 import { keyOf, refOf } from '../ext/core/git/refs'
-import { BAND, bandLine, capRows, resetText } from '../shared/band'
+import { BAND, bandLine, blockingJob, capRows, resetText } from '../shared/band'
 import type { BandHelper, BandInput, BandLine } from '../shared/band'
 import { ago } from './draw'
 import { LOOK, forDesktop, forTerminal, paneUi, plain } from '../pane/ui'
@@ -111,10 +111,10 @@ export async function bandHook($: any, e: any, next: any) {
   const nActive = activeAgents.length + workingKids.length
   const failed: BandInput['failed'] = []
   // The failed one's jobs and Hexa's hint, for its details.
-  let failedJobs: { name: string; status: string; hint?: string }[] = []
+  let failedJobs: { name: string; status: string; allowFailure?: boolean; hint?: string }[] = []
   for (const it of workItems(w.targets, w.snaps, w.commit, now)) {
     const sn = it.mr ? w.snaps[keyOf(it.mr)] : undefined
-    const job = (jobs: { name: string; status: string; allowFailure?: boolean }[] = []) => jobs.find(j => j.status === 'failed' && !j.allowFailure)?.name
+    const job = (jobs: { name: string; status: string; allowFailure?: boolean }[] = []) => blockingJob(jobs)?.name
     if (it.mr && !failedJobs.length && (sn?.post?.status === 'failed' || sn?.pipelineStatus === 'failed')) failedJobs = (sn?.post?.status === 'failed' ? sn.post.jobs : sn!.jobs) as any
     if (it.mr && sn?.post?.status === 'failed') failed.push({ what: 'Deploy', subject: [`${it.mr.project.split('/').pop()} ${refOf(it.mr)}`, job(sn.post.jobs)].filter(Boolean).join(' · ') })
     else if (it.mr && sn?.pipelineStatus === 'failed') failed.push({ what: 'Pipeline', subject: [`${it.mr.project.split('/').pop()} ${refOf(it.mr)}`, job(sn.jobs)].filter(Boolean).join(' · ') })
@@ -219,7 +219,7 @@ export async function bandHook($: any, e: any, next: any) {
       ]
     }
     if (line.kind === 'failed') {
-      const bad = failedJobs.find(j => j.status === 'failed')
+      const bad = blockingJob(failedJobs)
       const strip = failedJobs.slice(0, 8).map(j => `${j.status === 'success' ? '✓' : j.status === 'failed' ? '✗' : '–'} ${j.name}`).join('  ')
       return [
         <Box key="band-f0" paddingLeft={3}><Text size="footnote" color={BAND.subtle} wrap="truncate-end">{strip}</Text></Box>,

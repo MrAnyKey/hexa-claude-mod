@@ -93,3 +93,7 @@ export function resetText(iso: string | undefined, now: number): string {
   const day = d.toDateString() === new Date(now).toDateString() ? '' : `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()]} `
   return `resets ${day}${d.toTimeString().slice(0, 5)}`
 }
+
+// The job that broke a pipeline: the first failed one that may not fail (an allowed failure, a scanner, is no cause).
+export const blockingJob = <J extends { status: string; allowFailure?: boolean }>(jobs: J[] = []): J | undefined =>
+  jobs.find(j => j.status === 'failed' && !j.allowFailure)
