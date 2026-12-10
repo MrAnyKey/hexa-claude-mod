@@ -37,11 +37,13 @@ type WorkItem = { commit?: SpCommitPipe; mr?: MrTarget }
 // The work this session is on now: its last commit (with its branch's open MR), then every open MR that moved in
 // the last WORK_MS or still runs, newest first, at most WORK_MAX; with none of those, the open MR that moved last.
 // How often a request is read, by how it stands: while its pipeline runs (or a merge's deploy does) MR_FAST_MS, else
-// MR_SLOW_MS; merged lately, looked for its deploy a while; merged and done, no more.
+// MR_SLOW_MS; merged lately, looked for its deploy a while; a failed deploy still in the work, slowly (a retried job
+// or a later pass clears it); merged and done, no more.
 export function mrDue(sn: MrSnapshot, now = Date.now()): number {
   const runs = (st: string, jobs: { status: string }[]) => ACTIVE.test(st) || jobs.some(j => ACTIVE.test(j.status))
   if (sn.state === 'opened') return runs(sn.pipelineStatus, sn.jobs) ? MR_FAST_MS : MR_SLOW_MS
   if (sn.post && runs(sn.post.status, sn.post.jobs)) return MR_FAST_MS
+  if (deployFailed(sn) && now - (sn.mergedAt ?? 0) < WORK_MS) return MR_SLOW_MS
   return sn.state === 'merged' && !sn.post && now - (sn.mergedAt ?? 0) < 30 * 60_000 ? MR_FAST_MS : Infinity
 }
 
@@ -53,6 +55,9 @@ export function freshness(fetchedAt: number, everyMs: number, failed: boolean, n
 }
 
 export const WORK_MS = 8 * 60 * 60_000
+// A merged request whose deploy failed in a job that may not fail.
+export const deployFailed = (sn: MrSnapshot | undefined) =>
+  sn?.state === 'merged' && sn.post?.status === 'failed' && sn.post.jobs.some(j => j.status === 'failed' && !j.allowFailure)
 const WORK_MAX = 4
 export function workItems(list: MrTarget[], snaps: Record<string, MrSnapshot>, cp: SpCommitPipe | null | undefined, now: number): WorkItem[] {
   const moved = (t: MrTarget) => Math.max(snaps[keyOf(t)]?.updatedAt ?? 0, snaps[keyOf(t)]?.post?.updatedAt ?? 0)
@@ -62,8 +67,7 @@ export function workItems(list: MrTarget[], snaps: Record<string, MrSnapshot>, c
   const merged = list.filter(t => {
     const sn = snaps[keyOf(t)]
     // ...while it runs, or when it failed (until it is fixed or WORK_MS passes); a passed one goes.
-    const failed = sn?.post?.status === 'failed' && sn.post.jobs.some(j => j.status === 'failed' && !j.allowFailure)
-    return sn?.state === 'merged' && sn.post && (ACTIVE.test(sn.post.status) || sn.post.jobs.some(j => ACTIVE.test(j.status)) || (failed && now - (sn.mergedAt ?? 0) < WORK_MS))
+    return sn?.state === 'merged' && sn.post && (ACTIVE.test(sn.post.status) || sn.post.jobs.some(j => ACTIVE.test(j.status)) || (deployFailed(sn) && now - (sn.mergedAt ?? 0) < WORK_MS))
   })
   const recent = [...open, ...merged]
     .filter(t => t !== cpMr && (snaps[keyOf(t)]?.post || (snaps[keyOf(t)]?.jobs.length && (now - moved(t) < WORK_MS || ACTIVE.test(snaps[keyOf(t)]?.pipelineStatus ?? '')))))
