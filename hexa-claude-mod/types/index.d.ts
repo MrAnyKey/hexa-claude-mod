@@ -68,7 +68,8 @@ export type SpReadback = { v: string; path: string; head: string; offset: number
 export type SpItem = { kind: string; key: string; data: unknown; fetchedAt: number; error?: string; fails?: number }
 export type SpItems = Record<string, Record<string, SpItem>>
 
-export type SpLink = { url: string; kind: string; label: string; sub?: string; src?: 'person' | 'agent'; at: number }
+// `edited`: when this session last changed the document's content (a Google document).
+export type SpLink = { url: string; kind: string; label: string; sub?: string; src?: 'person' | 'agent'; at: number; edited?: number }
 
 export type SpTicket = {
   key: string
@@ -211,6 +212,8 @@ export type SpLive = {
   demo: string
   // When the Settings card asked "Close pane?".
   closeAskAt: number
+  // A press on a layout in Settings over the person's own one: which, and when (a second press replaces it).
+  presetAsk?: { name: string; at: number }
   // The hint or suggestion last handed to Claude ("Ask Claude ›"), and when: its row says so for a few seconds.
   handed?: { key: string; at: number }
   // The band's details unfolded for this state of its line ("helpers", "waits", "failed"), or none.

@@ -40,7 +40,8 @@ flowchart LR
   core --> creative[creative<br/>Blender, Resolve, renders]
   core --> cloud[cloud<br/>aws, kube]
   core --> obs[observability<br/>datadog]
-  core --> other[other<br/>Google, Argo CD, runtimes]
+  core --> docs[docs<br/>Google Docs, Sheets, Slides, Drive]
+  core --> other[other<br/>Argo CD, runtimes]
 ```
 
 ## The contract: `Ext`

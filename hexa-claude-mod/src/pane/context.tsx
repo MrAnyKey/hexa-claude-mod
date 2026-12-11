@@ -2,7 +2,7 @@ import type { MrJob } from '../../types'
 import { workItems } from '../shared/view'
 import { ACTIVE } from '../shared/constants'
 import { updateFold, updateTab } from '../engine/state'
-import { askClaude, askClose, copyText, greet, openAgent, openSession, openUrl, reloadMod, toast } from './actions'
+import { askClaude, askClose, pickPreset, copyText, greet, openAgent, openSession, openUrl, reloadMod, toast } from './actions'
 import { refreshNow } from '../session/session'
 import { applyUpdate } from '../config/update'
 import { switchChannel } from '../config/channel'
@@ -39,7 +39,12 @@ export async function paneContext($: any, e: any, read?: World) {
   // Columns inside a card: pane minus its padding (2) and the card frame (4).
   const innerCols = Math.max(20, ((e.props as any)?.bodyColumns ?? 56) - 6)
   // Characters that fit in what a row leaves after its fixed columns, gaps and padding.
-  const fit = (fixedCols: number, cells: number) => Math.max(8, Math.floor(((innerCols - fixedCols - (cells - 1) - 2) * 7.5) / 6.6) - 1)
+  // How many characters a cell's text takes, so a title is cut with "…" and never mid-word by its cell (a Link cannot
+  // say "…" itself). On the desktop the card's room is six columns under innerCols (its border and padding) and a
+  // character of the body font about 8 px against a 7.5 px column: both measured on the layout shots at 42, 56 and 104.
+  const textCols = innerCols - (term ? 0 : 6)
+  const charPx = term ? 7.5 : 8
+  const fit = (fixedCols: number, cells: number) => Math.max(4, Math.floor(((textCols - fixedCols - (cells - 1) - (term ? 2 : 0)) * 7.5) / charPx) - 1)
 
   const defaults: Record<string, boolean> = {}
   const isOpen = (id: string, dflt = false) => folds[id] ?? dflt
@@ -67,6 +72,7 @@ export async function paneContext($: any, e: any, read?: World) {
     toast: (text: string) => toast($, text),
     setOpt: (field: keyof Opts, value: boolean | string) => setOpt($, field, value),
     askClose: () => askClose($),
+    preset: (name: string) => () => (demo ? toast($, 'Demo: nothing is changed') : pickPreset($, name)),
     greet: () => greet($),
     // In the demo a press only says what it would do: nothing of a made-up session goes into the prompt box.
     // A subagent's title: its transcript in the main view; in the demo a toast, its ids being made up.

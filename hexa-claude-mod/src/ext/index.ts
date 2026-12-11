@@ -7,7 +7,8 @@ import { git } from './core/git/git'
 import { github } from './core/git/github/ext'
 import { gitlab } from './core/git/gitlab/ext'
 import { kube } from './core/cloud/kube'
-import { argocd, google, others, runtimes } from './core/other/more'
+import { argocd, others, runtimes } from './core/other/more'
+import { google } from './core/docs/google'
 import { slack } from './core/chats/slack/ext'
 import type { Ext, Risk, Said, StepArgs } from './types'
 import { CUSTOM } from './custom/index'
@@ -68,6 +69,7 @@ export const mcpUseOf = (tool: string) => (tool.startsWith('mcp__') ? EXTS.find(
 export const connectorsIn = (names: string[]) =>
   EXTS.filter(e => e.connector && names.some(n => n.startsWith('mcp__') && e.connector!.sign.test(n))).map(e => e.connector!.name)
 // What an MCP call says the session works on: the first extension that owns the call.
+export const mcpNotes = (tool: string, input: any): boolean => tool.startsWith('mcp__') && EXTS.some(e => e.notes?.(tool, input))
 export const mcpSays = (tool: string, input: any): Said[] => (tool.startsWith('mcp__') ? (first(e => e.says?.(tool, input)) ?? []) : [])
 
 // MCP tools that write to a place others share: a message, an issue, a request or a page. Read tools are fine; the

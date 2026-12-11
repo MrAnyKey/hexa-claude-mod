@@ -18,3 +18,16 @@ export function serverOf(tools: { name: string }[], tool: string): string | null
   const t = tools.find(x => x.name.endsWith(`__${tool}`))
   return t ? t.name.slice('mcp__'.length, -`__${tool}`.length) : null
 }
+// The MCP server that offers all these tools: one tool's name alone may be another server's too (`list_events`).
+export function serverWith(tools: { name: string }[], names: string[]): string | null {
+  const by = new Map<string, Set<string>>()
+  for (const t of tools) {
+    const m = /^mcp__(.+)__([^_].*)$/.exec(t.name)
+    if (!m) continue
+    const [, server, tool] = m
+    if (!by.has(server!)) by.set(server!, new Set())
+    by.get(server!)!.add(tool!)
+  }
+  for (const [server, has] of by) if (names.every(n => has.has(n))) return server
+  return null
+}

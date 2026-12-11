@@ -11,6 +11,8 @@ import { pipelineCard } from './pipeline'
 import { settingsCard } from './settings'
 import { feedbackCard } from './feedback'
 import { slackCard } from './slack'
+import { docsCard } from './docs'
+import { meetingsCard } from './meetings'
 import { statusCard } from './status'
 import { usageCard } from './usage'
 import { drawExtCard, extMark } from './ext-card'
@@ -49,6 +51,8 @@ export const CARDS: Record<CardId, CardSpec> = {
   },
   jira: { draw: jiraCard },
   slack: { draw: slackCard },
+  meetings: { draw: meetingsCard },
+  docs: { draw: docsCard },
   usage: { draw: usageCard },
   links: { draw: linksCard },
   status: { draw: statusCard },

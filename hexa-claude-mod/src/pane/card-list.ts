@@ -8,6 +8,8 @@ export const CARD_LIST = {
   mrs: 'Merge requests',
   jira: 'Jira tickets',
   slack: 'Slack threads',
+  meetings: 'Meetings: today\'s meetings (Google Calendar) and the ones the session touched',
+  docs: 'Docs: the documents the session read or edited (Google Docs, Sheets, Slides, Drive)',
   usage: 'Usage: cost, cache, tokens',
   links: 'Links',
   status: 'Status: connectors and CLI logins',

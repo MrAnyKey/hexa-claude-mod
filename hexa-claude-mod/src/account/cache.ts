@@ -7,7 +7,7 @@ const CACHE_TTL = 24 * 60 * 60_000
 // Bump when a cached value's type changes (MrSnapshot, SpTicket, SpAccess, the usage report): older entries are then never read.
 const CACHE_V = 2
 
-const cacheKey = (kind: string, id: string) => `cache:v${CACHE_V}:${ORG || 'default'}:${kind}:${id}`
+export const cacheKey = (kind: string, id: string) => `cache:v${CACHE_V}:${ORG || 'default'}:${kind}:${id}`
 
 export async function cacheGet($: any, kind: string, id: string): Promise<{ v: any; at: number } | undefined> {
   const c = (await $.store.get(cacheKey(kind, id)).catch(() => undefined)) as { v: any; at: number } | undefined

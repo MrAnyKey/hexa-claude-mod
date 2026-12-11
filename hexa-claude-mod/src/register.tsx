@@ -1,5 +1,5 @@
 import { takeHandoff } from './config/channel'
-import { DEFAULT_LAYOUT, LAYOUT_TOOL, addCards, hexaHome, layoutOp, layoutReport, pollLayout, readLayout, registerLayoutTool, writeLayout } from './config/layout'
+import { LAYOUT_TOOL, PRESETS, addCards, hexaHome, layoutOp, layoutReport, pollLayout, readLayout, registerLayoutTool, writeLayout } from './config/layout'
 import { EXTENSION_EXAMPLES } from './config/extension-examples'
 import { customReport, syncCustom } from './config/custom'
 import type { Register } from 'claude-code'
@@ -58,7 +58,7 @@ export const register: Register = (on, options) => {
     (BASE as any)[k] = k === 'cliAvatar' ? (CLI_AVATAR.includes(o[k]) ? o[k] : 'auto') : k === 'paneTheme' || k === 'avatarArt' ? (typeof o[k] === 'string' ? o[k] : '') : k === 'avatarSpeech' ? o[k] !== false : o[k] === true
   for (const k of Object.keys(OPT) as (keyof typeof OPT)[]) (OPT as any)[k] = BASE[k]
   // /hexa on|off works either way; with the pane off it is all the mod does.
-  const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout | themes [add dusk] | avatars | extensions [add bitbucket | sync]' + DEMO_HINT + ' | debug [on | off | bisect]' }
+  const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout [dev | manager | minimal] | themes [add dusk] | avatars | extensions [add bitbucket | sync]' + DEMO_HINT + ' | debug [on | off | bisect]' }
   on('command.run', { command: 'hexa' }, async ($, e) => {
     await loadOpts($)
     // Bare /hexa asks, the way the built-in pickers do.
@@ -67,8 +67,11 @@ export const register: Register = (on, options) => {
     const demo = await demoCommand($, arg, RUNNING)
     if (demo) return { text: demo }
     // The tabs and their cards: where the file is and what it holds; `reset` writes the default.
-    if (arg === 'layout' || arg === 'layout reset') {
-      await (arg === 'layout reset' ? writeLayout($, DEFAULT_LAYOUT) : pollLayout($))
+    const lp = /^layout(?:\s+(\S+))?$/.exec(arg)
+    if (lp) {
+      const name = lp[1] === 'reset' ? 'dev' : lp[1]
+      if (name && !PRESETS[name]) return { text: `No layout "${lp[1]}". Layouts: ${Object.keys(PRESETS).join(', ')}; reset is dev.` }
+      await (name ? writeLayout($, PRESETS[name]!) : pollLayout($))
       return { text: layoutReport(await readLayout($)) }
     }
     // The pane themes: what ~/.hexa/themes holds and what was wrong in it; `add <name>` writes one of the examples
@@ -295,7 +298,7 @@ export const register: Register = (on, options) => {
       if (/^mcp__(blender|resolve)__/.test(e.tool) || isShell(e.tool)) noteCreative($, e.tool, call, (ran as any)?.result).catch(() => {})
     } catch {}
     // What the call says the session works on: the request a command opened, what it acts on, a service's threads.
-    noteCall($, e.tool, e, (ran as any)?.result)
+    await noteCall($, e.tool, e, (ran as any)?.result, !!(ran as any)?.isError)
     try {
       noteMcpUse($, e.tool).catch(() => {})
       if (isShell(e.tool)) {

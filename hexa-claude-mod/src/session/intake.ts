@@ -13,6 +13,8 @@ import { pin, take, taken } from '../shared/names'
 import type { Taken } from '../shared/names'
 export { said, taken } from '../shared/names'
 import { enrichSlack } from '../ext/core/chats/slack/threads'
+import { docOfCall, noteDoc } from '../ext/core/docs/notes'
+import type { DocCall } from '../ext/core/docs/notes'
 import { NL, byPerson, lastLine, scanTranscript } from '../shared/transcript'
 import { endReadback, feedNotes, resumeReadback } from '../work/children'
 import { readbackKey } from '../engine/version'
@@ -37,7 +39,9 @@ export async function intake($: any, text: string, from: From, replay?: Taken): 
 
 // One tool call, once it ran: the request the engine says a command opened, what the call acts on, the request a bare
 // `glab mr view 12` answered with, and the threads and pages a service's answer names. Nothing waits on it.
-export function noteCall($: any, tool: string, input: any, result: any) {
+// Only a Google document's note is waited on: its title and edit land on the link within the hook that serves `$`.
+export function noteCall($: any, tool: string, input: any, result: any, error = false): Promise<void> {
+  let doc: Promise<void> = Promise.resolve()
   try {
     const pr = result?.gitOperation?.pr
     if (typeof pr?.url === 'string') intake($, pr.url, 'engine').catch(() => {})
@@ -47,11 +51,13 @@ export function noteCall($: any, tool: string, input: any, result: any) {
       const got = requestsAnswered(bare, JSON.stringify(result ?? ''))
       if (got) intake($, got, 'action').catch(() => {})
     }
+    doc = noteDoc($, { tool, input, result, error }).catch(() => {})
     if (isService(tool)) {
       const out = JSON.stringify(result ?? '')
       if (out.length < 2_000_000) intake($, out, 'service').catch(() => {})
     }
   } catch {}
+  return doc
 }
 
 // ---------- the session opened again
@@ -67,6 +73,8 @@ export async function rescanTranscript($: any) {
     .filter(e => e.kind === 'file' && e.name.endsWith('.jsonl'))
     .map(e => `${subDir}/${e.name}`)
   const seen = taken()
+  // Calls on documents, with their answers: applied once the links are written.
+  const docs: DocCall[] = []
   // Resumed from the last load's checkpoint when it holds (work/children.ts), else from byte 0; the one pass over the
   // main transcript feeds the notes and the tokens too.
   const v = await readbackKey($)
@@ -82,7 +90,10 @@ export async function rescanTranscript($: any) {
         const start = path === main ? from.offset : Math.min(from.subs[path] ?? 0, size)
         const end = await scanTranscript(size, (at, length) => readBytes($, path, at, length), async t => {
           // A subagent's "user" lines are the agent's own prompt to it, never the person's.
-          if (t.track) await trackOp($, t.track.op, t.track.input, seen)
+          if (t.call) {
+            docOfCall(t.call)
+            docs.push(t.call)
+          } else if (t.track) await trackOp($, t.track.op, t.track.input, seen)
           else if (t.from && !(t.from === 'person' && path !== main)) await intake($, t.text, t.from, seen)
         }, start, path === main ? text => feedNotes($, text) : undefined)
         if (path === main) mainEnd = end
@@ -95,7 +106,11 @@ export async function rescanTranscript($: any) {
     await endReadback($, main, v, mainEnd, ends)
   }
   // Resumed: what was read now joins what the atoms hold (the earlier read-back and what came live since).
-  if (from.offset > 0) return mergeReadback($, seen)
+  if (from.offset > 0) {
+    await mergeReadback($, seen)
+    for (const c of docs) await noteDoc($, c)
+    return
+  }
   // The read-back is the whole truth (a rule that changed applies to the whole session), with what came live
   // meanwhile on top and what was unpinned meanwhile out. Written once; the tick fetches what it doesn't have yet.
   const newest = <V>(a: Map<string, V>, b: Map<string, V>) => {
@@ -110,7 +125,10 @@ export async function rescanTranscript($: any) {
   await snapshotsFromCache($, targets, snaps)
   const kept = new Map((await readLinks($)).map(l => [l.url, l]))
   const links = [...newest(seen.links, LIVE.links)].slice(0, MAX_LINKS).map(([url, src]) => kept.get(url) ?? ({ url, ...classify(url), at: Date.now(), ...(src ? { src } : {}) } as SpLink))
+  // A document this session made or changed stays though no text names it (a new one is named by its answer alone).
+  for (const l of kept.values()) if (l.edited && !links.some(x => x.url === l.url)) links.push(l)
   await updateLinks($, () => links)
+  for (const c of docs) await noteDoc($, c)
   for (const l of links) if (l.kind === 'Slack' && !l.sub) enrichSlack($, l.url).catch(() => {})
   // A ticket can also come from a request's title or branch.
   const fromMrs = Object.values(snaps).map(s => `${s.title} ${s.branch ?? ''}`).join(' ')

@@ -3,6 +3,7 @@ import { OPT } from '../account/settings'
 import { LOOK } from './ui'
 import { themeChoices } from './theme'
 import { namesHexa } from '../config/avatars'
+import { PRESETS, PRESET_LABEL, presetOf } from '../config/layout'
 
 // The plugin's options without /config; closed by default.
 export function settingsCard(cx: Cx) {
@@ -16,6 +17,8 @@ export function settingsCard(cx: Cx) {
   const demoPress = () => cx.act.toast('Demo: nothing is changed')
   const ch = cx.world.channel
   const asking = Date.now() - cx.live.closeAskAt < 5000
+  const preset = presetOf(cx.layout)
+  const presetAsk = cx.live.presetAsk && Date.now() - cx.live.presetAsk.at < 5000 ? cx.live.presetAsk.name : ''
   // What each switch does: an ⓘ by its label shows it on hover (no grey line under every row), as the Usage
   // tab's tips do: a card opening upward over what is above, in the pane's raised fill.
   const TIP: Record<string, string> = {
@@ -24,6 +27,8 @@ export function settingsCard(cx: Cx) {
     'set-band': 'One line above the prompt with what needs a glance: a risky call, a waiting session, a failed pipeline, helpers at work, a limit near.',
     'set-button': 'A ⬡ Hexa button above the prompt while the pane is closed.',
     'set-channel': 'Stable gets releases only; Dev gets every build to try. A switch installs the other channel, carries your settings over, then asks for /reload-plugins.',
+    'set-layout': 'The tabs and cards Hexa ships: Dev (the default), Manager (the day\'s meetings and documents first), Minimal. /hexa layout <name> does the same.',
+    'set-titles': 'Meeting titles read "Meeting" while a meeting runs, so a shared screen shows none; Always: at all times.',
     'set-update': 'Put a new version in by itself as soon as the marketplace has one (checked every 30 minutes). Off: the Now card offers it in green, one press.',
     'set-speech': 'Her speech clouds: prod commands, a question waiting for you, a new version. Needs Anime extras.',
     'set-nerd': 'In a terminal whose font is a Nerd Font (MesloLGS NF, Cascadia Code NF, JetBrains Mono NF...), the pane draws its icons from it. A terminal cannot tell which font it uses, so this is yours to switch.',
@@ -117,6 +122,35 @@ export function settingsCard(cx: Cx) {
             )
           ) : T('set-channel-n', 'loaded from a folder', { size: 'caption', color: 'inactive' }),
           !ch,
+        ),
+        // The layouts Hexa ships; over the person's own one, a press asks first.
+        ...SRow(
+          'set-layout',
+          'Layout',
+          <Box key="set-layout-t" flexShrink={0} flexDirection="row" alignItems="center" columnGap={cx.term ? 2 : 1}>
+            {Object.keys(PRESETS).map(k =>
+              cx.term ? (
+                Pick(`set-layout-${k}`, PRESET_LABEL[k]!, preset === k, cx.act.preset(k))
+              ) : (
+                <Button key={`set-layout-${k}`} variant={preset === k ? 'primary' : 'secondary'} onPress={preset === k ? () => {} : cx.act.preset(k)}>{PRESET_LABEL[k]}</Button>
+              ),
+            )}
+          </Box>,
+          false,
+          presetAsk ? `replaces your own layout · press ${PRESET_LABEL[presetAsk]} again` : !preset ? 'your own layout' : undefined,
+        ),
+        ...SRow(
+          'set-titles',
+          'Hide meeting titles',
+          <Box key="set-titles-t" flexShrink={0} flexDirection="row" alignItems="center" columnGap={cx.term ? 2 : 1}>
+            {(['meetings', 'always'] as const).map(v =>
+              cx.term ? (
+                Pick(`set-titles-${v}`, v === 'meetings' ? 'In meetings' : 'Always', O.hideMeetingTitles === v, cx.demo ? demoPress : () => cx.act.setOpt('hideMeetingTitles', v))
+              ) : (
+                <Button key={`set-titles-${v}`} variant={O.hideMeetingTitles === v ? 'primary' : 'secondary'} onPress={O.hideMeetingTitles === v ? () => {} : cx.demo ? demoPress : () => cx.act.setOpt('hideMeetingTitles', v)}>{v === 'meetings' ? 'In meetings' : 'Always'}</Button>
+              ),
+            )}
+          </Box>,
         ),
         ...SRow('set-update', 'Update automatically', Toggle('set-update-t', O.autoUpdate, () => cx.act.setOpt('autoUpdate', !OPT.autoUpdate))),
         ...SRow(

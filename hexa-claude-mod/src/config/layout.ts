@@ -16,10 +16,35 @@ export function addCards(more: Record<string, string>) {
 
 export const DEFAULT_LAYOUT: SpLayout = {
   tabs: [
-    { id: 'work', label: 'Work', cards: ['agents', 'pipeline', 'creative', 'mrs', 'jira', 'slack'] },
+    { id: 'work', label: 'Work', cards: ['agents', 'pipeline', 'creative', 'mrs', 'jira', 'docs', 'slack', 'meetings'] },
     { id: 'usage', label: 'Usage', cards: ['usage'] },
     { id: 'more', label: 'More', cards: ['links', 'status', 'feedback', 'settings'] },
   ],
+}
+
+// The layouts Hexa ships, switched in one press from Settings or with /hexa layout <name>: each holds every card, only
+// the order differs (Dev the session's work first, Manager the day's meetings and documents, Minimal the few a session
+// needs on Work and the rest under More).
+export const PRESETS: Record<string, SpLayout> = {
+  dev: DEFAULT_LAYOUT,
+  manager: {
+    tabs: [
+      { id: 'day', label: 'Day', cards: ['meetings', 'docs', 'jira', 'links'] },
+      { id: 'usage', label: 'Usage', cards: ['usage'] },
+      { id: 'more', label: 'More', cards: ['slack', 'agents', 'pipeline', 'mrs', 'creative', 'status', 'feedback', 'settings'] },
+    ],
+  },
+  minimal: {
+    tabs: [
+      { id: 'work', label: 'Work', cards: ['agents', 'pipeline', 'mrs', 'docs'] },
+      { id: 'more', label: 'More', cards: ['usage', 'meetings', 'jira', 'slack', 'creative', 'links', 'status', 'feedback', 'settings'] },
+    ],
+  },
+}
+export const PRESET_LABEL: Record<string, string> = { dev: 'Dev', manager: 'Manager', minimal: 'Minimal' }
+// Which preset a layout is ('' for one of the person's own).
+export function presetOf(l: SpLayout): string {
+  return Object.keys(PRESETS).find(k => layoutText(PRESETS[k]!) === layoutText(l)) ?? ''
 }
 
 // A layout from what the file says: unknown cards and repeats dropped, empty tabs dropped, Settings always reachable
@@ -71,8 +96,9 @@ export function parseLayout(text: string): { layout: SpLayout; problems: string[
   return { layout: { tabs }, problems }
 }
 
-export const layoutText = (l: SpLayout) =>
-  JSON.stringify({ tabs: l.tabs.map(t => ({ id: t.id, label: t.label, cards: t.cards })) }, null, 2) + '\n'
+export function layoutText(l: SpLayout) {
+  return JSON.stringify({ tabs: l.tabs.map(t => ({ id: t.id, label: t.label, cards: t.cards })) }, null, 2) + '\n'
+}
 
 // ---------- the file
 
@@ -183,8 +209,11 @@ export function layoutReport(k: Kept): string {
   return [
     `Hexa's layout${k.mtime ? ` (${k.path})` : ` (default; write ${k.path || '~/.hexa/config/layout.json'} to change it)`}:`,
     ...k.layout.tabs.map(t => `- ${t.label}: ${t.cards.join(', ')}`),
+    // A blank line ends the list: without it the chat draws the lines below inside its last item.
+    '',
     ...(k.problems.length ? [`Fixed in the file: ${k.problems.join('; ')}`] : []),
     `Cards: ${Object.keys(CARDS).join(', ')}.`,
+    `Layouts Hexa ships: ${Object.values(PRESET_LABEL).join(', ')} (now: ${PRESET_LABEL[presetOf(k.layout)] ?? 'your own'}); /hexa layout <name> switches.`,
     'Edit the file, or ask in the chat (for example "move Jira to More"); /hexa layout reset goes back to the default.',
   ].join('\n')
 }

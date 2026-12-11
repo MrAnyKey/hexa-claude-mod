@@ -2,14 +2,16 @@ import { checkAccess, fetchMe } from '../account/access'
 import { checkSleep, loadPet, noteArtName, say, showPet } from '../ui/avatar'
 import { pollAgents } from '../work/agents'
 import { pollJobs } from '../work/children'
-import { pollLayout } from '../config/layout'
+import { pollLayout, readLayout } from '../config/layout'
+import { pollCalendar } from '../ext/core/meet/calendar'
+import { pollDrive } from '../ext/core/docs/folders'
 import { pollTermTheme } from '../pane/theme'
 import { pollThemes } from '../config/themes'
 import { pollAvatars } from '../config/avatars'
 import { pollCustom } from '../config/custom'
 import { pollItems, refreshItems } from '../work/items'
 import { ACCESS_MS, ACTIVE, MR_FAST_MS, MR_SLOW_MS, SPEAK_MS, TICKET_MS } from '../shared/constants'
-import { readAccess, readCommitPipe, readLive, readSnapshots, readSpeak, readTargets, readTicketOrder, readTickets, updateSpeak } from '../engine/state'
+import { readAccess, readCommitPipe, readLinks, readLive, readSnapshots, readSpeak, readTargets, readTicketOrder, readTickets, updateSpeak } from '../engine/state'
 import { checkNewer } from '../engine/version'
 import { OPT } from '../shared/opts'
 import { keyOf } from '../ext/core/git/refs'
@@ -23,7 +25,7 @@ import { fetchUsageReport, refreshCost } from '../account/usage'
 // The tick's periodic work as one table: each task runs at most every `every` ms (0: every tick; a task may keep a
 // finer clock of its own, per item or per source), never twice at once, and the tasks that read the session's info
 // (`info`) share one `$.session.info()` per tick. The tasks with `refresh` are what ↻ and /hexa refresh run: everything now.
-type TaskName = 'clock' | 'newer' | 'sleep' | 'title' | 'jobs' | 'agents' | 'mrs' | 'tickets' | 'cost' | 'usage' | 'me' | 'speak' | 'commit' | 'access' | 'update' | 'layout' | 'custom' | 'items' | 'termTheme' | 'themes' | 'avatars'
+type TaskName = 'clock' | 'newer' | 'sleep' | 'title' | 'jobs' | 'agents' | 'mrs' | 'tickets' | 'cost' | 'usage' | 'me' | 'speak' | 'commit' | 'access' | 'update' | 'layout' | 'custom' | 'items' | 'termTheme' | 'themes' | 'avatars' | 'drive' | 'calendar'
 type Task = { name: TaskName; every: number; info?: boolean; refresh?: boolean }
 
 const TITLE_MS = 30_000
@@ -119,6 +121,8 @@ const TASKS: Task[] = [
   { name: 'items', every: 2_000, refresh: true },
   { name: 'update', every: 60_000, refresh: true },
   { name: 'layout', every: 2_000 },
+  { name: 'drive', every: 10_000 },
+  { name: 'calendar', every: 10_000, refresh: true },
   // The terminal's theme (/config), for a pane theme under a daltonized one (pane/theme.ts).
   { name: 'termTheme', every: 5_000 },
   // The pane themes in ~/.hexa/themes (config/themes.ts): a new or changed one shows without a reload.
@@ -138,6 +142,9 @@ function run($: any, name: TaskName, info: any, force = false): Promise<unknown>
     case 'title': return noteTitleFromTranscript($, info)
     case 'jobs': return pollJobs($, info)
     case 'layout': return pollLayout($)
+    case 'drive': return readLinks($).then(l => pollDrive($, l))
+    // Only once the layout file was looked at: until then the default stands in, and it holds Meetings.
+    case 'calendar': return Promise.all([readLayout($), readLinks($)]).then(([k, l]) => (k.path ? pollCalendar($, k.layout.tabs.some(t => t.cards.includes('meetings')), force, l) : undefined))
     case 'termTheme': return pollTermTheme($)
     case 'themes': return pollThemes($)
     // the picked art's frames and name follow its folder (and the terminal's greeting its name)

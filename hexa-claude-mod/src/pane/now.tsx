@@ -11,6 +11,7 @@ import { BOX, LOOK } from './ui'
 import { pictureWithBadge, withBadge } from './badge'
 import { tileReset } from '../shared/band'
 import { glyphOf } from './glyphs'
+import { hhmm, inMeeting, isAmber, meetingsOf, nextMeeting, titleOf } from '../ext/core/meet/meetings'
 
 const FONT = "'Segoe UI',-apple-system,system-ui,sans-serif"
 
@@ -36,7 +37,7 @@ function entrance(petState: string, loadedAt: number): string {
 export function nowCard(cx: Cx) {
   // When her frames were loaded: this load's start, or when she was switched on (live, so it redraws).
   const loadedAt = Math.max(cx.live.petAt, LOADED_AT)
-  const { Box, Text, Button, Svg, acc, aws, u, c, pl, fc, prod, innerCols, defaults, isOpen, S, Pill, Mark, Col, Flex, T, Row, TitleToggle, Tile, Card, blocks } = cx
+  const { Box, Text, Button, Svg, Link, acc, aws, u, c, pl, fc, prod, innerCols, defaults, isOpen, S, Pill, Mark, Col, Flex, T, Row, TitleToggle, Tile, Card, blocks } = cx
   const kube = kubeLately(u) ? acc.find(a => a.name === 'kube') : undefined
   const latest = aws[0] ? splitProfile(aws[0].name) : null
   // Prod: a small pill by the title always; the avatar says more only when something happens.
@@ -365,6 +366,26 @@ export function nowCard(cx: Cx) {
       pl.length && !freshAsk ? T('now-sn', `step ${cur ? pl.indexOf(cur) + 1 : doneN} of ${pl.length}`, { size: 'footnote', color: 'subtle', tabular: true }) : null,
     ], { hover: false }),
   )
+  // The next meeting today, from a fresh calendar read while the layout holds Meetings: the session's own (one it holds
+  // a document or the Meet link of), else the soonest; amber two minutes either side of its start.
+  const meet = cx.layout.tabs.some(t => t.cards.includes('meetings'))
+  const nowMs = Date.now()
+  const ms = meet ? meetingsOf(cx.lnk, cx.world.calendar, nowMs) : []
+  const next = meet ? nextMeeting(ms, cx.world.calendar, nowMs) : null
+  if (next && next.start !== undefined) {
+    const amber = isAmber(next, nowMs)
+    const left = Math.max(1, Math.ceil(((next.state === 'live' ? next.end! : next.start) - nowMs) / 60_000))
+    const when = next.state === 'live' ? (amber ? 'now' : `now · ${left} min left`) : `in ${left < 60 ? `${left} min` : `${Math.floor(left / 60)} h ${left % 60} min`}`
+    const title = titleOf(next, inMeeting(ms) || cx.world.settings.hideMeetingTitles === 'always')
+    nowRows.push(
+      Row('now-next', [
+        Col('now-next-m', 2, Mark('now-next-g', 'Google Meet')),
+        Flex('now-next-f', T('now-next-t', `${hhmm(next.start)} ${title}`, { size: 'footnote', color: amber ? 'warning' : 'inactive' })),
+        T('now-next-w', when, { size: 'footnote', color: amber ? 'warning' : 'subtle', tabular: true }),
+        next.join ? <Link key="now-next-j" href={next.join} label="Join" /> : null,
+      ], { hover: false }),
+    )
+  }
   if (ask)
     nowRows.push(
       // Same inset and fill as the tiles above, so the card has one left edge.

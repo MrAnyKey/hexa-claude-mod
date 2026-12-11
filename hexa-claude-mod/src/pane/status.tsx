@@ -3,10 +3,17 @@ import { forgeOf } from '../ext/core/git/refs'
 import type { Cx } from './context'
 import { EXTS } from '../ext'
 import { forgeById } from '../ext/core/git/forges'
+import { hhmm } from '../ext/core/meet/meetings'
 
 export function statusCard(cx: Cx) {
   const { acc, u, list, defaults, isOpen, Dot, Mark, Col, Flex, T, Row, Card, Header, blocks } = cx
-  if (!acc.length) return
+  // The calendar, while the layout holds Meetings and a calendar connector is there: connected, or its last read
+  // failed. Without the connector there is no row: a calendar is nothing a session must have.
+  const cal = cx.world.calendar
+  const calRow: SpAccess[] = cx.layout.tabs.some(t => t.cards.includes('meetings')) && cal.found
+    ? [{ name: 'Calendar', ok: !((cal.failedAt ?? 0) > cal.at), detail: (cal.failedAt ?? 0) > cal.at ? `read failed ${hhmm(cal.failedAt!)}${cal.error ? ` · ${cal.error}` : ''}` : 'connected', isProd: false }]
+    : []
+  if (!acc.length && !calRow.length) return
   // A forge's CLI (glab, gh, an extension's) is one login for the whole machine: named, and checked, only where this
   // session works with that forge. Which CLI is whose, and whose connector a row is, the extensions say.
   const forges = new Set(list.map(forgeOf))
@@ -20,13 +27,13 @@ export function statusCard(cx: Cx) {
   }
   const who = CLIS.map(loginOf).filter(Boolean).join(' · ')
   // Only what this session worked through: a connector it called, a forge CLI for requests it has.
-  const watched = acc.filter(a => (CONNECTORS.has(a.name) && !!u[a.name]) || (CLIS.includes(a.name) && a.ok === false && used(a.name)))
+  const watched = [...acc.filter(a => (CONNECTORS.has(a.name) && !!u[a.name]) || (CLIS.includes(a.name) && a.ok === false && used(a.name))), ...calRow]
   const down = watched.filter(a => a.ok === false)
   if (!watched.length && !who) return
   const stRow = (a: SpAccess) => {
     const name = a.name.replace(/ MCP$/, '')
     return Row(`st-${a.name}`, [
-      Col(`st-${a.name}-m`, 2, Mark(`st-${a.name}-mk`, (cliExt(name) && forgeById(cliExt(name)!.id)?.mark) || name)),
+      Col(`st-${a.name}-m`, 2, Mark(`st-${a.name}-mk`, a.name === 'Calendar' ? 'Google Meet' : (cliExt(name) && forgeById(cliExt(name)!.id)?.mark) || name)),
       Col(`st-${a.name}-n`, 10, T(`st-${a.name}-t`, name, { weight: 'semibold' })),
       Flex(`st-${a.name}-f`, T(`st-${a.name}-s`, a.ok === false ? a.detail || 'down' : (() => { const x = EXTS.find(e => e.connector?.name === a.name && e.cli); return x ? loginOf(x.cli!) || 'connected' : 'connected' })(), { color: a.ok === false ? 'error' : 'inactive' })),
       Dot(`st-${a.name}-d`, a.ok === false ? '#ef6a5f' : '#62c073'),

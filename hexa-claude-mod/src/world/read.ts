@@ -12,17 +12,26 @@ import { OPT } from '../shared/opts'
 import { readRisks } from '../warn/risk'
 import { readSubs } from '../work/subagents'
 import { demoScene } from './demo'
+import { foldersOf, parentsOf, readDrive } from '../ext/core/docs/folders'
+import { readCalendar } from '../ext/core/meet/calendar'
+import type { Calendar } from '../ext/core/meet/calendar'
 import type { DemoScene } from './demo'
 
 // The World: everything the pane and the band draw from, read once per render. It is the session's own, or, while
 // /hexa demo runs, the scenario's made-up one (demoWorld): the cards never ask which, so nothing of the session can
 // show in a recording, and a new piece of state is wired here once.
 
-export type Settings = { showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string; paneTheme: string; avatarArt: string }
+export type Settings = { showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string; paneTheme: string; avatarArt: string; hideMeetingTitles: string }
 export type World = {
   targets: MrTarget[]
   snaps: Record<string, MrSnapshot>
   links: SpLink[]
+  // Each document's Drive folder name, by its link's URL (ext/core/docs/folders.ts).
+  folders: Record<string, string>
+  // Each document's Drive folder id, by its link's URL.
+  parents: Record<string, string>
+  // Today's meetings from the person's calendar (ext/core/meet/calendar.ts).
+  calendar: Calendar
   tickets: Record<string, SpTicket>
   ticketOrder: string[]
   access: SpAccess[]
@@ -68,13 +77,13 @@ export async function readWorld($: any): Promise<World> {
   const [targets, snaps, links, tickets, ticketOrder, access, aws, used, cost, plan, made, focus, commit, folds] = await Promise.all([
     readTargets($), readSnapshots($), readLinks($), readTickets($), readTicketOrder($), readAccess($), readAwsProfiles($), readUsed($), readCost($), readPlan($), readMade($), readFocus($), readCommitPipe($), readFold($),
   ])
-  const [creative, agents, kids, risks, tokens, subs, layout, live, mood, speak, recaps, items, themesRead, avatarsRead] = await Promise.all([
-    readCreative($), readAgents($), readKids($), readRisks($), readTokens($), readSubs($), readLayout($), readLive($), readMood($), readSpeak($), readRecaps($), readItems($), readThemes($), readAvatars($),
+  const [creative, agents, drv, cal, kids, risks, tokens, subs, layout, live, mood, speak, recaps, items, themesRead, avatarsRead] = await Promise.all([
+    readCreative($), readAgents($), readDrive($), readCalendar($), readKids($), readRisks($), readTokens($), readSubs($), readLayout($), readLive($), readMood($), readSpeak($), readRecaps($), readItems($), readThemes($), readAvatars($),
   ])
   const themes = themesRead.list
   const avatars = avatarsRead.list
   const own: World = {
-    targets, snaps, links, tickets, ticketOrder, access, aws, used, cost, plan, made, focus, commit, creative, agents, kids, risks, tokens, subs,
+    targets, snaps, links, folders: foldersOf(links, drv), parents: parentsOf(links, drv), calendar: cal, tickets, ticketOrder, access, aws, used, cost, plan, made, focus, commit, creative, agents, kids, risks, tokens, subs,
     layout: layout.layout, themes, avatars, live, items, folds, mood, speak, recaps, update: live.update, updating: !!live.updating, updateStep: live.updateStep ?? '', channel: live.channel ?? '', settings: { ...OPT }, demo: null,
   }
   const scene = demoScene()
@@ -82,19 +91,22 @@ export async function readWorld($: any): Promise<World> {
 }
 
 // A scenario's world: all of it made up but what belongs to the pane itself (its folds, its version, what Hexa is
-// doing), with the default layout so every scenario finds its card where the tour expects it.
+// doing), with the default layout (or the scenario's own) so every scenario finds its card where the tour expects it.
 export function demoWorld(scene: NonNullable<ReturnType<typeof demoScene>>, own: World): World {
   // The scenario's fields by the World's names; the rest made up here or the pane's own.
-  const { open, risks, tokens, items, settings, ...same } = scene.world
+  const { open, risks, tokens, items, folders, parents, calendar, layout, settings, ...same } = scene.world
   return {
     ...same, creative: scene.cr, agents: scene.ag, kids: scene.kids, subs: scene.ag, risks: risks ?? [],
     tokens: tokens ?? { input: 12_000, cacheWrite: 380_000, cacheRead: 9_400_000, output: 160_000 },
-    layout: DEFAULT_LAYOUT,
+    layout: layout ?? DEFAULT_LAYOUT,
     themes: own.themes,
     avatars: own.avatars,
     live: own.live,
     // The scenario's, never the session's: nothing an extension read shows in a recording.
     items: items ?? {},
+    folders: folders ?? {},
+    parents: parents ?? {},
+    calendar: calendar ?? { found: false, events: [], at: 0 },
     folds: { ...own.folds, ...open },
     recaps: [],
     // the scenario's switches, in the account's own pane theme

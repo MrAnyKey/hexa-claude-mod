@@ -17,6 +17,7 @@ import { paneThemeOf } from '../config/themes'
 import { agSpin, agentMeta, agentNow, agentTitle } from '../pane/agents'
 import { openAgent, openSession, toast } from '../pane/actions'
 import { CHILD_GLYPH } from '../pane/creative'
+import { meetingNow } from '../ext/core/meet/meetings'
 
 // Above the prompt: one line that answers what needs a glance, the most urgent first (a
 // risky action, a session waiting for the person, a failed pipeline or deploy, a prod role, helpers at work, a limit
@@ -63,7 +64,7 @@ async function openOn($: any, tab: string) {
 // The light: a dot, a pulsing dot, a blinking one, a ring or a check. With Anime extras on, her face in the
 // mood at the light's own size: a 20 px circle cut from the frame's box (42, 42)-(134, 134), her whole head, ringed in the state's colour. The circle before held only her hair and forehead; a 40 px tile was
 // tried and the line's own height won.
-const MOOD: Record<string, string> = { danger: 'prod', prod: 'prod', caution: 'prod-read', 'prod-read': 'prod-read', waits: 'waiting-for-you', failed: 'error', limit: 'thinking', done: 'success', helpers: 'delegating' }
+const MOOD: Record<string, string> = { danger: 'prod', prod: 'prod', caution: 'prod-read', 'prod-read': 'prod-read', waits: 'waiting-for-you', meeting: 'waiting-for-you', failed: 'error', limit: 'thinking', done: 'success', helpers: 'delegating' }
 const FACE_K = 20 / 92
 function lightSvg(l: BandLine, face?: string): string {
   const c = l.color
@@ -131,6 +132,7 @@ export async function bandHook($: any, e: any, next: any) {
     helpers,
     limit: lim ? { name: lim.kind === 'five_hour' ? '5-hour' : 'weekly', pct: lim.pct, detail: reset(lim.resetsAt) } : null,
     finished: fin ? { n: fin.n, mins: fin.mins } : null,
+    meeting: meetingNow(w.links, w.calendar, w.layout.tabs.some(t => t.cards.includes('meetings')), w.settings.hideMeetingTitles === 'always', now),
   }, now)
 
   const showLine = w.settings.progressBand && !!line
@@ -138,11 +140,14 @@ export async function bandHook($: any, e: any, next: any) {
   // "show ›" only where it moves something: the pane open on another tab (live: on the tab already shown it did nothing).
   const kept = await readTab($)
   const onTab = w.demo?.tab && Date.now() - kept.at > 8_000 ? w.demo.tab : kept.id
-  const showGo = !showButton && lv.paneOpen && !!line && onTab !== line.tab
+  // The line's tab in this layout: the one holding its card (a meeting's: Meetings), else the tab by its id, else the first.
+  const card = line?.kind === 'meeting' ? 'meetings' : line?.tab === 'usage' ? 'usage' : ''
+  const goTab = (card && w.layout.tabs.find(t => t.cards.includes(card))) || w.layout.tabs.find(t => t.id === line?.tab) || w.layout.tabs[0]!
+  const showGo = !showButton && lv.paneOpen && !!line && onTab !== goTab.id
   if (!showLine && !showButton) return next(e)
   const { Box, Text, Svg, Button } = $.ui.resolve(e) as any
   const open = showButton ? (
-    <Button key="band-open" plain dimColor onPress={() => (line ? openOn($, line.tab) : openPane($))}>
+    <Button key="band-open" plain dimColor onPress={() => (line ? openOn($, goTab.id) : openPane($))}>
       ⬡ Hexa
     </Button>
   ) : null
@@ -256,8 +261,8 @@ export async function bandHook($: any, e: any, next: any) {
       {toggle}
       {open ?? (showGo && !toggle ? (
         // The pane is open on another tab and the line has nothing to unfold: "show ›" takes it to its tab.
-        <Button key="band-show" plain dimColor onPress={() => openOn($, line.tab)}>
-          {`show in ${line.tab === 'usage' ? 'Usage' : 'Work'} ›`}
+        <Button key="band-show" plain dimColor onPress={() => openOn($, goTab.id)}>
+          {`show in ${goTab.label} ›`}
         </Button>
       ) : null)}
     </Box>

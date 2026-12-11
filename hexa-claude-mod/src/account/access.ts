@@ -6,9 +6,11 @@ import { mcpText } from '../shared/text'
 import { EXTS, connectorsIn, mcpUseOf } from '../ext'
 import { ATLASSIAN_READS, atlassianServer } from '../ext/core/trackers/atlassian/jira'
 import { readerOf } from '../engine/exec'
+import { CALENDAR_USE } from '../ext/core/meet/calendar'
 
 export function noteMcpUse($: any, tool: string) {
-  const hit = mcpUseOf(tool)
+  // The calendar connector has no extension of its own: its use shows the Meetings card.
+  const hit = mcpUseOf(tool) ?? (CALENDAR_USE.test(tool) ? 'calendar' : undefined)
   if (!hit) return Promise.resolve()
   return updateUsed($, u => (u[hit] && Date.now() - u[hit]! < 60_000 ? u : { ...u, [hit]: Date.now() }))
 }

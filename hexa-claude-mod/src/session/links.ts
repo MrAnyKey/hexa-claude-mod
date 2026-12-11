@@ -17,7 +17,12 @@ export async function addLinks($: any, urls: string[], src: boolean | 'person' |
   const now = Date.now()
   await updateLinks($, list => {
     const rest = list.filter(l => !fresh.includes(l.url))
-    const added: SpLink[] = fresh.map(url => ({ url, ...classify(url), at: now, ...(from ? { src: from } : {}) }))
+    // Named again: what was learnt of it since (a thread's first line, a document's title) stays.
+    const kept = (url: string) => {
+      const o = list.find(l => l.url === url)
+      return o ? { kind: o.kind, label: o.label, ...(o.sub ? { sub: o.sub } : {}), ...(o.edited ? { edited: o.edited } : {}) } : classify(url)
+    }
+    const added: SpLink[] = fresh.map(url => ({ url, ...kept(url), at: now, ...(from ? { src: from } : {}) }))
     return [...added, ...rest].slice(0, MAX_LINKS)
   })
   for (const u of fresh) if (/slack\.com\/archives\//.test(u)) enrichSlack($, u).catch(() => {})

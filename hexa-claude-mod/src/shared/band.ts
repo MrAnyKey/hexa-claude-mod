@@ -3,7 +3,7 @@
 
 export const BAND = { red: '#f2555a', amber: '#e8a33d', teal: '#3fb6a8', green: '#4cb782', subtle: '#9a9a9a' }
 
-export type BandKind = 'danger' | 'caution' | 'waits' | 'failed' | 'prod' | 'prod-read' | 'helpers' | 'limit' | 'done'
+export type BandKind = 'danger' | 'caution' | 'waits' | 'meeting' | 'failed' | 'prod' | 'prod-read' | 'helpers' | 'limit' | 'done'
 // What one press on the line opens: a tab of the pane.
 export type BandLine = {
   kind: BandKind
@@ -28,6 +28,8 @@ export type BandInput = {
   helpers: BandHelper[]
   limit: { name: string; pct: number; detail?: string } | null
   finished: { n: number; mins: number; note?: string } | null
+  // A meeting about to start or just started (two minutes either side), its title as the pane shows it.
+  meeting?: { title: string; inMin: number } | null
 }
 
 export const LIMIT_FROM = 70
@@ -44,6 +46,10 @@ export function bandLine(i: BandInput, now = Date.now()): BandLine | null {
   if (i.waiting.length) {
     const w = i.waiting[0]!
     all.push({ kind: 'waits', color: BAND.amber, light: 'dot', word: 'Waits for you', subject: `⧉ ${w.title}${w.asks ? ` asks ${w.asks}` : ''}${i.waiting.length > 1 ? ` · +${i.waiting.length - 1}` : ''}`, tab: 'work', short: `${i.waiting.length} waits` })
+  }
+  if (i.meeting) {
+    const m = i.meeting
+    all.push({ kind: 'meeting', color: BAND.amber, light: 'dot', word: 'Meeting', subject: `${m.title} · ${m.inMin > 0 ? `in ${m.inMin} min` : 'now'}`, tab: 'work', short: 'meeting' })
   }
   if (i.failed.length) {
     const f = i.failed[0]!

@@ -1,5 +1,6 @@
 import { WAKE_S, avatarName, markEntrance } from '../ui/avatar'
-import { updateLive, updateMood, updateSpeak } from '../engine/state'
+import { readLive, updateLive, updateMood, updateSpeak } from '../engine/state'
+import { PRESETS, presetOf, readLayout, writeLayout } from '../config/layout'
 import { OPT } from '../shared/opts'
 import { traceLine } from './memo'
 import { run } from '../engine/io'
@@ -112,6 +113,18 @@ export async function greet($: any) {
 }
 
 // "Close pane?": a second press within 5 s turns the pane off (the Settings card reads live.closeAskAt).
+// A layout from Settings: at once over a shipped one, or, over the person's own, on a second press within five seconds.
+export async function pickPreset($: any, name: string) {
+  const kept = await readLayout($)
+  const lv = await readLive($)
+  const asked = lv.presetAsk?.name === name && Date.now() - lv.presetAsk.at < 5000
+  if (!presetOf(kept.layout) && !asked) {
+    await updateLive($, l => ({ ...l, presetAsk: { name, at: Date.now() } }))
+    return
+  }
+  await writeLayout($, PRESETS[name]!)
+  await updateLive($, l => ({ ...l, presetAsk: undefined }))
+}
 export async function askClose($: any) {
   await updateLive($, l => ({ ...l, closeAskAt: Date.now() }))
 }

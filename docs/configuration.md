@@ -115,7 +115,7 @@ two seconds of a change; a broken file keeps the last good layout and says why i
 ```json
 {
   "tabs": [
-    { "label": "Work", "cards": ["agents", "pipeline", "creative", "mrs", "jira", "slack"] },
+    { "label": "Work", "cards": ["agents", "pipeline", "creative", "mrs", "jira", "docs", "slack", "meetings"] },
     { "label": "Usage", "cards": ["usage"] },
     { "label": "More", "cards": ["links", "status", "feedback", "settings"] }
   ]
@@ -130,6 +130,8 @@ two seconds of a change; a broken file keeps the last good layout and says why i
 | `mrs` | Merge requests |
 | `jira` | Jira tickets |
 | `slack` | Slack threads |
+| `docs` | the Google documents the session read or edited, by their Drive folder |
+| `meetings` | in a session that has to do with meetings: today's from your Google Calendar connector, the meetings of the session's documents and its Meet links, with their documents |
 | `usage` | cost, cache, tokens |
 | `links` | links |
 | `status` | connectors and CLI logins |
@@ -142,7 +144,19 @@ not on shows the counts and dots of its cards, so a card moved to another tab ta
 Changing it:
 - by hand, in the file;
 - from the chat: "move Jira to More", "put Usage first". Claude changes it through Hexa's deferred `layout` tool;
-- `/hexa layout` shows it, `/hexa layout reset` writes the default.
+- `/hexa layout` shows it, `/hexa layout reset` writes the default;
+- Settings → Layout, or `/hexa layout dev|manager|minimal`: the layouts Hexa ships. **Dev** is the default above;
+  **Manager** is Day (Meetings, Docs, Jira, Links), Usage, More (the rest); **Minimal** is Work (helpers, pipelines,
+  merge requests, Docs) and More (the rest). Each holds every card, only the order differs. Over a layout of your own, Settings asks for a second press before it replaces it.
+
+With the Meetings card in the layout, Hexa reads today's events from your Google Calendar connector itself, read-only,
+every three minutes, once for all your sessions; it keeps an event's time, title, Meet link and attached documents, never who is invited. The Now
+card names the session's own meeting today (one it holds a document or the Meet link of), else the soonest; the band
+warns of the soonest, amber two minutes either side of its start. The Meetings card shows only in a session that has
+to do with meetings: it used the calendar, holds a Meet link or a meeting's document. A document of the session that
+no meeting of today holds is looked up in the calendar, two weeks either side, and its meeting shows with its date.
+While a meeting runs every meeting title reads "Meeting" (Settings → Hide meeting titles: In meetings | Always). Without the card (a layout of your own that leaves it out) nothing of the calendar is read; without a calendar
+connector the card shows only the Meet links the session holds.
 
 ## Commands
 
