@@ -131,6 +131,9 @@ export const DOC_GLYPHS: Record<DocKind, string> = {
   'Google Folder': svg('<path fill="#8a8a8a" d="M2 5.5A1.5 1.5 0 0 1 3.5 4h5l2 2.5h10A1.5 1.5 0 0 1 22 8v10.5a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 18.5z"/>'),
 }
 
+// A calendar's get_event: an event the session opened (its meeting, ext/core/meet), read back like a document's call.
+export const GET_EVENT = /^mcp__(?!ccd_)[^_].*__get_event$/
+
 // A camera, Meet's green.
 export const MEET_GLYPH = svg('<rect x="2" y="6" width="13" height="12" rx="2" fill="#00897B"/><path fill="#00897B" d="M16 10.5l5-3.5v10l-5-3.5z"/>')
 
@@ -159,6 +162,6 @@ export const google: Ext = {
     return d ? { kind: d.kind, label: d.id ? labelOf(d.kind, d.id) : u.hostname } : null
   },
   // A document's call, and an event the session opens (its meeting: ext/core/meet), both read back with their answers.
-  notes: (tool, input) => isDocCall(tool, input) || /^mcp__(?!ccd_)[^_].*__get_event$/.test(tool),
+  notes: (tool, input) => isDocCall(tool, input) || GET_EVENT.test(tool),
   logos: { ...DOC_GLYPHS, 'Google Meet': MEET_GLYPH },
 }

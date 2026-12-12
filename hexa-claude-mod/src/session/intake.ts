@@ -110,7 +110,10 @@ export async function rescanTranscript($: any) {
   // Resumed: what was read now joins what the atoms hold (the earlier read-back and what came live since).
   if (from.offset > 0) {
     await mergeReadback($, seen)
-    for (const c of docs) await noteDoc($, c), await noteEvent($, c)
+    for (const c of docs) {
+      await noteDoc($, c)
+      await noteEvent($, c)
+    }
     return
   }
   // The read-back is the whole truth (a rule that changed applies to the whole session), with what came live
@@ -130,7 +133,10 @@ export async function rescanTranscript($: any) {
   // A document this session made or changed stays though no text names it (a new one is named by its answer alone).
   for (const l of kept.values()) if (l.edited && !links.some(x => x.url === l.url)) links.push(l)
   await updateLinks($, () => links)
-  for (const c of docs) await noteDoc($, c), await noteEvent($, c)
+  for (const c of docs) {
+    await noteDoc($, c)
+    await noteEvent($, c)
+  }
   for (const l of links) if (l.kind === 'Slack' && !l.sub) enrichSlack($, l.url).catch(() => {})
   // A ticket can also come from a request's title or branch.
   const fromMrs = Object.values(snaps).map(s => `${s.title} ${s.branch ?? ''}`).join(' ')

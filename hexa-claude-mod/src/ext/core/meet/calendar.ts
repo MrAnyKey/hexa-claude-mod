@@ -1,14 +1,14 @@
 import { atom, read, update } from 'claude-code'
 import { readerOf } from '../../../engine/exec'
 import { serverWith } from '../../../shared/text'
-import { docIdOf } from '../docs/google'
+import { GET_EVENT, docIdOf } from '../docs/google'
 import { cacheGet, cachePut } from '../../../account/cache'
 import type { SpLink } from '../../../../types'
 
 // Today's meetings from the person's Google Calendar connector, read by Hexa itself (read-only) while the layout holds
 // the Meetings card. An event keeps only what the pane shows: never its people, their answers or its description.
 
-// `kind`: a document that is not Google's (Claude's meeting notes), drawn by that kind's glyph.
+// `kind`: the glyph for a document that is not Google's own: Claude's meeting notes reuse the grey Drive file's.
 export type CalDoc = { id: string; title: string; url: string; kind?: string }
 export type CalEvent = { id: string; title: string; start: number; end: number; allDay: boolean; meet?: string; join?: string; link?: string; docs: CalDoc[] }
 // `found`: a Calendar connector is there; `at`: the last good read; `error` and `failedAt`: the last read failed.
@@ -114,18 +114,20 @@ export function eventOfAnswer(res: any): CalEvent | null {
   return j && typeof j === 'object' && !Array.isArray(j) && !Array.isArray(j.events) ? eventOf(j) : null
 }
 
+// The events kept, with one more opened: one opened again goes to the end, so the cap drops the oldest opened.
+export function keepOpened(v: Record<string, CalEvent>, ev: CalEvent, cap = 20): Record<string, CalEvent> {
+  const { [ev.id]: _, ...rest } = v
+  const out = { ...rest, [ev.id]: ev }
+  for (const k of Object.keys(out).slice(0, Math.max(0, Object.keys(out).length - cap))) delete out[k]
+  return out
+}
+
 // The session opened an event (live, or read back from its transcript): it is the session's meeting from now on.
-export const GET_EVENT = /^mcp__(?!ccd_)[^_].*__get_event$/
 export async function noteEvent($: any, c: { tool: string; result: any; error?: boolean }) {
   if (c.error || !GET_EVENT.test(c.tool)) return
   const ev = eventOfAnswer(c.result)
   if (!ev?.id) return
-  await update($, heldEvents, v => {
-    const out = { ...v, [ev.id]: ev }
-    const keys = Object.keys(out)
-    for (const k of keys.slice(0, Math.max(0, keys.length - 20))) delete out[k]
-    return out
-  })
+  await update($, heldEvents, v => keepOpened(v, ev))
 }
 
 // Local midnight as the connector wants it: no offset, no Z.
