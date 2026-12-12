@@ -13,7 +13,7 @@ import { readRisks } from '../warn/risk'
 import { readSubs } from '../work/subagents'
 import { demoScene } from './demo'
 import { foldersOf, parentsOf, readDrive } from '../ext/core/docs/folders'
-import { readCalendar } from '../ext/core/meet/calendar'
+import { readCalendar, readHeldEvents } from '../ext/core/meet/calendar'
 import type { Calendar } from '../ext/core/meet/calendar'
 import type { DemoScene } from './demo'
 
@@ -78,7 +78,7 @@ export async function readWorld($: any): Promise<World> {
     readTargets($), readSnapshots($), readLinks($), readTickets($), readTicketOrder($), readAccess($), readAwsProfiles($), readUsed($), readCost($), readPlan($), readMade($), readFocus($), readCommitPipe($), readFold($),
   ])
   const [creative, agents, drv, cal, kids, risks, tokens, subs, layout, live, mood, speak, recaps, items, themesRead, avatarsRead] = await Promise.all([
-    readCreative($), readAgents($), readDrive($), readCalendar($), readKids($), readRisks($), readTokens($), readSubs($), readLayout($), readLive($), readMood($), readSpeak($), readRecaps($), readItems($), readThemes($), readAvatars($),
+    readCreative($), readAgents($), readDrive($), Promise.all([readCalendar($), readHeldEvents($)]).then(([c, h]) => ({ ...c, held: Object.values(h) })), readKids($), readRisks($), readTokens($), readSubs($), readLayout($), readLive($), readMood($), readSpeak($), readRecaps($), readItems($), readThemes($), readAvatars($),
   ])
   const themes = themesRead.list
   const avatars = avatarsRead.list

@@ -14,6 +14,7 @@ import type { Taken } from '../shared/names'
 export { said, taken } from '../shared/names'
 import { enrichSlack } from '../ext/core/chats/slack/threads'
 import { docOfCall, noteDoc } from '../ext/core/docs/notes'
+import { noteEvent } from '../ext/core/meet/calendar'
 import type { DocCall } from '../ext/core/docs/notes'
 import { NL, byPerson, lastLine, scanTranscript } from '../shared/transcript'
 import { endReadback, feedNotes, resumeReadback } from '../work/children'
@@ -52,6 +53,7 @@ export function noteCall($: any, tool: string, input: any, result: any, error = 
       if (got) intake($, got, 'action').catch(() => {})
     }
     doc = noteDoc($, { tool, input, result, error }).catch(() => {})
+    noteEvent($, { tool, result, error }).catch(() => {})
     if (isService(tool)) {
       const out = JSON.stringify(result ?? '')
       if (out.length < 2_000_000) intake($, out, 'service').catch(() => {})
@@ -108,7 +110,7 @@ export async function rescanTranscript($: any) {
   // Resumed: what was read now joins what the atoms hold (the earlier read-back and what came live since).
   if (from.offset > 0) {
     await mergeReadback($, seen)
-    for (const c of docs) await noteDoc($, c)
+    for (const c of docs) await noteDoc($, c), await noteEvent($, c)
     return
   }
   // The read-back is the whole truth (a rule that changed applies to the whole session), with what came live
@@ -128,7 +130,7 @@ export async function rescanTranscript($: any) {
   // A document this session made or changed stays though no text names it (a new one is named by its answer alone).
   for (const l of kept.values()) if (l.edited && !links.some(x => x.url === l.url)) links.push(l)
   await updateLinks($, () => links)
-  for (const c of docs) await noteDoc($, c)
+  for (const c of docs) await noteDoc($, c), await noteEvent($, c)
   for (const l of links) if (l.kind === 'Slack' && !l.sub) enrichSlack($, l.url).catch(() => {})
   // A ticket can also come from a request's title or branch.
   const fromMrs = Object.values(snaps).map(s => `${s.title} ${s.branch ?? ''}`).join(' ')

@@ -158,6 +158,7 @@ export const google: Ext = {
     const d = docOfUrl(u, parts)
     return d ? { kind: d.kind, label: d.id ? labelOf(d.kind, d.id) : u.hostname } : null
   },
-  notes: isDocCall,
+  // A document's call, and an event the session opens (its meeting: ext/core/meet), both read back with their answers.
+  notes: (tool, input) => isDocCall(tool, input) || /^mcp__(?!ccd_)[^_].*__get_event$/.test(tool),
   logos: { ...DOC_GLYPHS, 'Google Meet': MEET_GLYPH },
 }

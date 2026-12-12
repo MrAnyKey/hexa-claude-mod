@@ -10,8 +10,8 @@ export const docKey = (url: string) => docIdOf(url) || url.replace(/[?#].*$/, ''
 // which documents belong to which. Pure: the cards and the band draw from it.
 
 export type MeetState = 'upcoming' | 'live' | 'ended' | 'allday' | 'touched'
-// `touched`: the session holds its Meet link; `mine`: that, or the session holds one of its documents; `other`: on
-// another day (a meeting of one of the session's documents).
+// `touched`: the session holds its Meet link; `mine`: that, or the session opened the event or holds one of its
+// documents; `other`: on another day (one the session opened, or a meeting of one of the session's documents).
 export type Meeting = { key: string; title: string; start?: number; end?: number; state: MeetState; join?: string; link?: string; docs: CalDoc[]; touched: boolean; mine: boolean; other?: boolean }
 
 export const isNotes = (d: { title: string }) => /notes|transcript|протокол|нотатк/i.test(d.title)
@@ -30,14 +30,18 @@ export function meetingsOf(links: SpLink[], cal: Calendar, now: number): Meeting
   const to = from + 24 * 3600_000
   const codes = new Set(links.filter(l => l.kind === 'Google Meet').map(l => meetCode(l.url)).filter(Boolean))
   const held = new Set(links.map(l => docKey(l.url)))
+  const opened = new Set((cal.held ?? []).map(e => e.id))
   const of = (e: CalEvent, other = false): Meeting => {
     const touched = !!e.meet && codes.has(e.meet)
-    const mine = touched || e.docs.some(d => held.has(docKey(d.url)))
+    const mine = touched || opened.has(e.id) || e.docs.some(d => held.has(docKey(d.url)))
     return { key: e.id || `${e.start}`, title: e.title, start: e.start, end: e.end, state: stateOf(e, now), join: e.join, link: e.link ?? e.join, docs: e.docs, touched, mine, ...(other ? { other } : {}) }
   }
   const today = cal.events.filter(e => e.start < to && e.end > from)
+  // An event the session opened that today's read lacks (another day, or no read yet): with today's, or as another day's.
+  for (const e of cal.held ?? []) if (!today.some(t => t.id === e.id) && e.start < to && e.end > from) today.push(e)
+  today.sort((a, b) => a.start - b.start)
   const out: Meeting[] = today.map(e => of(e))
-  const others: CalEvent[] = []
+  const others: CalEvent[] = (cal.held ?? []).filter(e => !(e.start < to && e.end > from))
   for (const r of Object.values(cal.byDoc ?? {})) {
     const e = r.ev
     if (!e || (e.start < to && e.end > from) || others.some(o => o.id === e.id) || !e.docs.some(d => held.has(docKey(d.url)))) continue

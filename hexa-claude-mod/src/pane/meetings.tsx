@@ -52,7 +52,7 @@ export function meetingsCard(cx: Cx) {
     return Row(k, [
       // One step in, as a document under its folder in Docs.
       Col(`${k}-in`, 2, T(`${k}-in-x`, '')),
-      Col(`${k}-mk`, 2, Mark(`${k}-g`, l?.kind ?? 'Google Doc')),
+      Col(`${k}-mk`, 2, Mark(`${k}-g`, l?.kind ?? d.kind ?? 'Google Doc')),
       Cell(`${k}-lb`, <Link key={`${k}-l`} href={l?.url ?? d.url} label={clip(label, fit(17, 5))} />),
       more ? right(`${k}-n`, 12, T(`${k}-nt`, `+${more} docs`, { size: 'footnote', color: 'subtle' })) : press ? (
         <Box key={`${k}-p`} flexShrink={0} flexDirection="row" justifyContent="flex-end">

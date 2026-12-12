@@ -8,13 +8,21 @@ import type { SpLink } from '../../../../types'
 // Today's meetings from the person's Google Calendar connector, read by Hexa itself (read-only) while the layout holds
 // the Meetings card. An event keeps only what the pane shows: never its people, their answers or its description.
 
-export type CalDoc = { id: string; title: string; url: string }
+// `kind`: a document that is not Google's (Claude's meeting notes), drawn by that kind's glyph.
+export type CalDoc = { id: string; title: string; url: string; kind?: string }
 export type CalEvent = { id: string; title: string; start: number; end: number; allDay: boolean; meet?: string; join?: string; link?: string; docs: CalDoc[] }
 // `found`: a Calendar connector is there; `at`: the last good read; `error` and `failedAt`: the last read failed.
 // `byDoc`: the meeting each of the session's documents belongs to on another day (none: looked, found none).
 export type DocMeet = { at: number; ev?: CalEvent; failed?: boolean }
-export type Calendar = { found: boolean; events: CalEvent[]; at: number; error?: string; failedAt?: number; byDoc?: Record<string, DocMeet> }
+// `held`: the events the session opened itself (heldEvents), joined in when the pane reads its world.
+export type Calendar = { found: boolean; events: CalEvent[]; at: number; error?: string; failedAt?: number; byDoc?: Record<string, DocMeet>; held?: CalEvent[] }
 export const calendar = atom({ plugin: 'hexa', key: 'calendar' } as const, { found: false, events: [], at: 0 } as Calendar, { shape: 'calendar-1' })
+// The events the session itself opened (a calendar's get_event), by id: its own meetings, on whatever day they are.
+// Apart from `calendar`, which the poll rebuilds from the account's shared read.
+export const heldEvents = atom({ plugin: 'hexa', key: 'heldEvents' } as const, {} as Record<string, CalEvent>, { shape: 'heldEvents-1' })
+export function readHeldEvents($: any): Promise<Record<string, CalEvent>> {
+  return read($, heldEvents)
+}
 export function readCalendar($: any): Promise<Calendar> {
   return read($, calendar)
 }
@@ -39,6 +47,8 @@ export function meetCode(url: string): string {
 }
 
 const DOC_URL = /https:\/\/(?:docs|drive)\.google\.com\/[^\s"'<>)]+/g
+// Claude's meeting notes, as an event's description links them.
+const CLAUDE_NOTES = /https:\/\/claude\.ai\/meetings\/([A-Za-z0-9_-]{6,64})/g
 // One event as kept, or null for one the pane does not show: not a meeting (focus time, out of office, a working
 // location), cancelled, or declined.
 export function eventOf(e: any): CalEvent | null {
@@ -60,6 +70,8 @@ export function eventOf(e: any): CalEvent | null {
   }
   for (const a of Array.isArray(e.attachments) ? e.attachments : []) if (typeof a?.fileUrl === 'string') add(a.fileUrl, String(a.title ?? ''))
   for (const m of String(e.description ?? '').match(DOC_URL) ?? []) add(m.replace(/&amp;/g, '&'), '')
+  for (const [, id] of String(e.description ?? '').matchAll(CLAUDE_NOTES))
+    if (!docs.some(d => d.id === `claude:${id}`)) docs.push({ id: `claude:${id}`, title: "Claude's meeting notes", url: `https://claude.ai/meetings/${id}`, kind: 'Google Drive' })
   const code = meetCode(join)
   return {
     id: String(e.id ?? '').slice(0, 120),
@@ -85,6 +97,35 @@ export function eventsOf(res: any): CalEvent[] {
   }
   const list = Array.isArray(j?.events) ? j.events : Array.isArray(j) ? j : []
   return list.map(eventOf).filter((x: CalEvent | null): x is CalEvent => !!x).sort((a: CalEvent, b: CalEvent) => a.start - b.start).slice(0, 40)
+}
+
+// One event's answer (get_event): the object itself, as structured content or as JSON text.
+export function eventOfAnswer(res: any): CalEvent | null {
+  let j: any = res?.structuredContent
+  if (!j || typeof j !== 'object') {
+    const text = typeof res === 'string' ? res : Array.isArray(res) ? res.map((c: any) => c?.text ?? '').join('') : ((res?.content ?? []) as any[]).map(c => c?.text ?? '').join('')
+    try {
+      j = JSON.parse(text)
+    } catch {
+      return null
+    }
+  }
+  if (j?.event && typeof j.event === 'object') j = j.event
+  return j && typeof j === 'object' && !Array.isArray(j) && !Array.isArray(j.events) ? eventOf(j) : null
+}
+
+// The session opened an event (live, or read back from its transcript): it is the session's meeting from now on.
+export const GET_EVENT = /^mcp__(?!ccd_)[^_].*__get_event$/
+export async function noteEvent($: any, c: { tool: string; result: any; error?: boolean }) {
+  if (c.error || !GET_EVENT.test(c.tool)) return
+  const ev = eventOfAnswer(c.result)
+  if (!ev?.id) return
+  await update($, heldEvents, v => {
+    const out = { ...v, [ev.id]: ev }
+    const keys = Object.keys(out)
+    for (const k of keys.slice(0, Math.max(0, keys.length - 20))) delete out[k]
+    return out
+  })
 }
 
 // Local midnight as the connector wants it: no offset, no Z.
