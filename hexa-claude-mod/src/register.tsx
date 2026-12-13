@@ -20,6 +20,7 @@ import { TRACK, UNTRACK } from './shared/calls'
 import { menuHook } from './ui/menu'
 import { paneContext } from './pane/context'
 import { forDesktop, forTerminal } from './pane/ui'
+import { notePress, unfocus } from './pane/unfocus'
 import { statesKept, themed } from './pane/theme'
 import { paneThemeOf, pollThemes, readThemes, themesDir, themesReport } from './config/themes'
 import { THEME_EXAMPLES, themeExampleText } from './config/theme-examples'
@@ -327,9 +328,10 @@ export const register: Register = (on, options) => {
     return r
   })
 
-  // Observed only, for the trace: a press and where the focus goes.
+  // A press, for the trace; the button pressed is drawn under another key next (pane/unfocus.ts).
   on('ui.press', { component: 'Pane', requestId: PANE_NATIVE }, async ($, e, next) => {
     traceLine(`press ${e.element}`)
+    notePress(e.element)
     const r = await next(e)
     await flushTrace($)
     return r
@@ -387,7 +389,7 @@ export const register: Register = (on, options) => {
     // the picked pane theme over the finished tree: in the terminal over its keys; on the desktop before forDesktop, so
     // a role the theme names keeps its colour and the rest take the light theme's readable ones
     const theme = paneThemeOf(cx.world.themes, cx.world.settings.paneTheme)
-    const shown = turn && turn !== 'full' ? stripTree(tree, turn) : cx.term ? themed(forTerminal(tree), theme, { keepStates: statesKept(true) }) : forDesktop(themed(tree, theme))
+    const shown = turn && turn !== 'full' ? stripTree(tree, turn) : cx.term ? themed(forTerminal(tree), theme, { keepStates: statesKept(true) }) : unfocus(forDesktop(themed(tree, theme)))
     let diff = { nodes: 0, changed: '?' }
     try {
       if (debugging()) diff = treeDiff(shown)

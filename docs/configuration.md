@@ -164,6 +164,11 @@ connector the card shows only the Meet links the session holds.
 |---|---|
 | `/hexa on` / `/hexa off` | the pane for this account |
 | `/hexa refresh` | fetch everything now (also ↻ in the Now card) |
-| `/hexa layout [reset]` | the layout file, or the default back |
+| `/hexa layout [dev \| manager \| minimal \| reset]` | the layout file; a shipped layout; or the default back |
+| `/hexa themes [add dusk]` | the themes in `~/.hexa/themes` and what is wrong in any; write the example |
+| `/hexa avatars` | the art in `~/.hexa/avatars`, its names and moods, and what is wrong in any |
 | `/hexa extensions [add <name> \| sync]` | what is loaded; make an example; copy TypeScript ones in now |
 | `/hexa debug on` / `off` | write what the pane does (every scroll move, render, press and focus move) to `~/.hexa/debug/pane.log`, to send with a bug report |
+| `/hexa debug bisect` | a scroll check: the pane drawn with one kind of element left out at a time |
+| `/hexa perf` | how long the pane's last renders took |
+| `/hexa-say prod \| read \| ask \| <text>` | the avatar says a line (with Anime extras on) |

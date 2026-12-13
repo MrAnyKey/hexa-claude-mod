@@ -10,5 +10,6 @@ export type DemoWorld = Pick<World, 'focus' | 'plan' | 'made' | 'targets' | 'sna
   & { cost: SpCost; open: Record<string, boolean> }
 
 // `hint`: the pane as a session that touched nothing shows it.
-// `tab`: the pane's tab the scenario shows (pane/tabs.tsx); a press holds another one through the scenario.
-export type DemoScene = { name: string; ag: SpAgent[]; kids: SpKid[]; cr: SpCreative; world: DemoWorld; live?: boolean; hint?: boolean; tab?: string; topics?: string[] }
+// `card`: the card the scenario is about; `tab`, the tab holding it in the layout drawn (world/read.ts, the first when
+// it is about the Now card), shown by pane/tabs.tsx; a press holds another one through the scenario.
+export type DemoScene = { name: string; ag: SpAgent[]; kids: SpKid[]; cr: SpCreative; world: DemoWorld; live?: boolean; hint?: boolean; card?: string; tab?: string; topics?: string[] }

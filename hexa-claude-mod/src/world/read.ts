@@ -91,14 +91,15 @@ export async function readWorld($: any): Promise<World> {
 }
 
 // A scenario's world: all of it made up but what belongs to the pane itself (its folds, its version, what Hexa is
-// doing), with the default layout (or the scenario's own) so every scenario finds its card where the tour expects it.
+// doing, its layout), so the tour looks like the person's own pane; it shows on the tab holding its card.
 export function demoWorld(scene: NonNullable<ReturnType<typeof demoScene>>, own: World): World {
   // The scenario's fields by the World's names; the rest made up here or the pane's own.
   const { open, risks, tokens, items, folders, parents, calendar, layout, settings, ...same } = scene.world
+  const drawn = layout ?? own.layout ?? DEFAULT_LAYOUT
   return {
     ...same, creative: scene.cr, agents: scene.ag, kids: scene.kids, subs: scene.ag, risks: risks ?? [],
     tokens: tokens ?? { input: 12_000, cacheWrite: 380_000, cacheRead: 9_400_000, output: 160_000 },
-    layout: layout ?? DEFAULT_LAYOUT,
+    layout: drawn,
     themes: own.themes,
     avatars: own.avatars,
     live: own.live,
@@ -111,6 +112,6 @@ export function demoWorld(scene: NonNullable<ReturnType<typeof demoScene>>, own:
     recaps: [],
     // the scenario's switches, in the account's own pane theme
     settings: settings ? { ...settings, paneTheme: own.settings.paneTheme, avatarArt: own.settings.avatarArt } : own.settings,
-    demo: scene,
+    demo: { ...scene, tab: ((scene.card && drawn.tabs.find(t => t.cards.includes(scene.card!))) || drawn.tabs[0]!).id },
   }
 }

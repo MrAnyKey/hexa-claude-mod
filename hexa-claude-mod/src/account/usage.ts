@@ -76,7 +76,8 @@ export async function fetchUsageReport($: any, force = false) {
     // Another account's report is worse than none.
     const env = await sessionProfile($)
     if (!env) throw new Error('no profile for this session')
-    const r = await $.process.run(['claude', '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'], {
+    // not saved to disk: a run every ten minutes would otherwise fill /resume with "/usage" sessions
+    const r = await $.process.run(['claude', '-p', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'], {
       stdin: JSON.stringify({ type: 'user', message: { role: 'user', content: '/usage' } }) + '\n',
       timeoutMs: 90_000,
       // the child is marked, so its own Hexa never reads the report again
