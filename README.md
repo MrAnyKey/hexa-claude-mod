@@ -117,8 +117,8 @@ are the default ones.
 - **Usage** (Usage) — where the money went (the main thread and every subagent), the same by model, the tokens by kind
   with a verdict on the cache, and the sessions it started.
 - **Links** (More) — every other page the session opened, each with its service's mark and a short name.
-- **Status** (More) — the connectors and CLI logins this session used (Atlassian, GitLab, Slack, Datadog, AWS, `glab`,
-  `gh`, your calendar); while one is down the card opens by itself (unless you closed it), with "why ›" to ask Claude why.
+- **Status** (More) — the connectors and CLI logins in use, by the session or by Hexa reading a card through them
+  (Atlassian, GitLab, Slack, Datadog, AWS, `glab`, `gh`, your calendar); while one is down the card opens by itself (unless you closed it), with "why ›" to ask Claude why.
 - **Feedback** (More) — Report a bug, Request a feature: the site's form, opened with your Hexa version, OS, Claude Code
   version and pane filled in.
 - **Settings** (More) — every switch below, per account: the pane, Anime extras and her speech, the progress band, the

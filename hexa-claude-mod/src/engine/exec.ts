@@ -15,6 +15,20 @@ export { notReadOnly }
 // `dir`: an extension's folder, where its secrets' files are; `hosts`: what its http reads may reach (Ext.hosts);
 // `mcp`: the MCP read tools it may call (Hexa's own: Jira, Slack). None given: no reads of that kind.
 type ReaderOpts = { dir?: string; hosts?: string[]; mcp?: readonly string[] }
+// How each MCP read Hexa made itself went, by the tool's full name (`mcp__<server>__<tool>`): account/access.ts takes
+// them on its tick: the connector counts as used, and a failed read shows it down in Status (with why ›) until one goes
+// through. Module memory, taken and cleared there.
+export const mcpReads = new Map<string, { at: number; problem?: string }>()
+// An error answer about the connection itself (signed out, refused, timed out), not about what was asked for: its words,
+// or a status code where a status stands (after HTTP/status/code, or at the start with its phrase) — never a number in
+// the text, which is as likely a ticket (OPS-401 not found). No 403 or "forbidden": a corporate tracker answers it for
+// one restricted ticket, the connector itself is fine.
+const CONNECTOR_DOWN = new RegExp([
+  /\b(unauthori[sz]ed|unauthenticated|not authenticated|authentication (failed|required)|re-?authenticate|(sign|log) ?in (again|required)|(token|session|credentials?) (has |have )?(expired|invalid|revoked)|(expired|invalid|revoked) (token|session|credentials?))\b/.source,
+  /\b(connection (refused|reset|closed|failed|timed out)|timed out|timeout|rate[ -]?limit(ed)?|too many requests|service unavailable|bad gateway|gateway timeout|not connected|disconnected)\b/.source,
+  /^\W*(401|429|5\d\d)\W+(unauthori|too many|internal|bad gateway|service unavailable|gateway timeout)|\b(http|status|code)\W{0,3}(401|429|5\d\d)\b/.source,
+].join('|'), 'i')
+export const connectorDown = (text: string) => CONNECTOR_DOWN.test(text)
 
 // One call at a time per host, across every Reader (what each forge and API asks of a client that polls), and a host
 // that answered 429 or 503 with Retry-After is left alone until then. Module memory: a reload forgets a pause.
@@ -76,10 +90,14 @@ export function readerOf($: any, opts: ReaderOpts = {}): Reader {
     const why = mcpProblem(tool, opts.mcp ?? [])
     if (why) throw new Refused(why)
     try {
-      return await budget<any>($, $.mcp.call(server, tool, args), 30_000, () => new McpUnavailable('no answer in 30 s'))
+      const res = await budget<any>($, $.mcp.call(server, tool, args), 30_000, () => new McpUnavailable('no answer in 30 s'))
+      const text = res?.isError ? ((res?.content ?? []) as any[]).map(c => c?.text ?? '').join(' ').trim() : ''
+      mcpReads.set(`mcp__${server}__${tool}`, { at: Date.now(), problem: res?.isError && connectorDown(text) ? firstLine(text) || 'error' : undefined })
+      return res
     } catch (err) {
-      if (err instanceof McpUnavailable) throw err
-      throw new McpUnavailable(String((err as Error)?.message ?? err))
+      const e = err instanceof McpUnavailable ? err : new McpUnavailable(String((err as Error)?.message ?? err))
+      mcpReads.set(`mcp__${server}__${tool}`, { at: Date.now(), problem: firstLine(e.message) || 'no answer' })
+      throw e
     }
   }
   return {

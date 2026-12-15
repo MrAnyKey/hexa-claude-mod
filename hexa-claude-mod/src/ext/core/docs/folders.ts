@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { SpLink } from '../../../../types'
+import type { Drive, DriveRead as Read, SpLink } from '../../../../types'
 import { readerOf } from '../../../engine/exec'
 import { serverWith } from '../../../shared/text'
 import { docIdOf, isDocKind } from './google'
@@ -8,8 +8,6 @@ import { docIdOf, isDocKind } from './google'
 // (a metadata answer names a document's folder, and a folder's answer its name), else read by Hexa itself through the
 // Drive connector: read-only, a few reads a tick, each once, a failed one waiting longer each time.
 
-type Read = { at: number; fails?: number }
-import type { Drive } from '../../../../types'
 export type { Drive }
 export const drive = atom({ plugin: 'hexa', key: 'drive' } as const, { parent: {}, folder: {} } as Drive, { shape: 'drive-1' })
 export function readDrive($: any): Promise<Drive> {

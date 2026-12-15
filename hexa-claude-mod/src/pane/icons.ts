@@ -1,6 +1,6 @@
 import type { MrJob } from '../../types'
 import { ACTIVE } from '../shared/constants'
-import { esc, spinBegin } from '../ui/draw'
+import { esc } from '../ui/draw'
 
 // The pane's small marks as SVG text: pills, dots, status circles, issue-type and link-kind icons. Pure strings;
 // ui.tsx draws them with the surface's Svg element.
@@ -84,7 +84,7 @@ export function statusCircleSrc(st: string): string {
   const c = CIRC[st] ?? CIRC.none!
   const line = (d: string) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
   const ring = st === 'running'
-    ? `<circle cx="8" cy="8" r="6.75" fill="none" stroke="${c}" stroke-opacity="0.3" stroke-width="1.5"/><path d="M8 1.25A6.75 6.75 0 1 1 1.25 8" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 8 8" to="360 8 8" dur="1.4s" begin="${spinBegin(1400)}" repeatCount="indefinite"/></path>`
+    ? `<circle cx="8" cy="8" r="6.75" fill="none" stroke="${c}" stroke-opacity="0.3" stroke-width="1.5"/><path d="M8 1.25A6.75 6.75 0 1 1 1.25 8" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 8 8" to="360 8 8" dur="1.4s" repeatCount="indefinite"/></path>`
     : `<circle cx="8" cy="8" r="6.75" fill="none" stroke="${c}" stroke-width="1.5"${st === 'created' || st === 'none' ? ' stroke-dasharray="2.2 2"' : ''}/>`
   const g: Record<string, string> = {
     success: line('M5 8.2l2 2 4-4.4'),

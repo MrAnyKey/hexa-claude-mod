@@ -1,4 +1,4 @@
-import { checkAccess, fetchMe } from '../account/access'
+import { checkAccess, fetchMe, takeMcpReads } from '../account/access'
 import { checkSleep, loadPet, noteArtName, say, showPet } from '../ui/avatar'
 import { pollAgents } from '../work/agents'
 import { pollJobs } from '../work/children'
@@ -80,6 +80,8 @@ let lastAccess = 0
 async function pollAccess($: any) {
   const acc = await readAccess($)
   const now = Date.now()
+  // Hexa's own reads through a connector since the last tick: a connector that went down or came back shows at once.
+  await takeMcpReads($).catch(() => {})
   // Not slowed while nobody looks: the kube context in Status is what PROD · read/write and a risky step's red read.
   if (now - lastAccess < (acc.length ? ACCESS_MS : 30_000)) return
   lastAccess = now
