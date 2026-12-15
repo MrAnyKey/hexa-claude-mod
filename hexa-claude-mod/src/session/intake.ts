@@ -12,7 +12,7 @@ import { addLinks, classify } from './links'
 import { pin, take, taken } from '../shared/names'
 import type { Taken } from '../shared/names'
 export { said, taken } from '../shared/names'
-import { enrichSlack } from '../ext/core/chats/slack/threads'
+import { enrichLink } from './enrich'
 import { docOfCall, noteDoc } from '../ext/core/docs/notes'
 import { noteEvent } from '../ext/core/meet/calendar'
 import type { DocCall } from '../ext/core/docs/notes'
@@ -137,7 +137,7 @@ export async function rescanTranscript($: any) {
     await noteDoc($, c)
     await noteEvent($, c)
   }
-  for (const l of links) if (l.kind === 'Slack' && !l.sub) enrichSlack($, l.url).catch(() => {})
+  for (const l of links) enrichLink($, l)
   // A ticket can also come from a request's title or branch.
   const fromMrs = Object.values(snaps).map(s => `${s.title} ${s.branch ?? ''}`).join(' ')
   const tickets = [...newest(seen.tickets, LIVE.tickets).keys()]

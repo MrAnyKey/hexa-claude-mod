@@ -6,7 +6,7 @@ import { readAccess, readLinks, readLive, updateAccess, updateFocus, updatePlan,
 import { loadSystem, loadVersion } from '../engine/version'
 import { setPricing } from '../shared/usage-sum'
 import { registerTrack, rescanTranscript } from './intake'
-import { enrichSlack } from '../ext/core/chats/slack/threads'
+import { enrichLink } from './enrich'
 import { markRan, pollRefresh, pollTick } from './poller'
 import { OPT, RUNNING, registerSay, setOpt } from '../account/settings'
 import { fetchUsageReport } from '../account/usage'
@@ -92,7 +92,7 @@ export async function startPane($: any) {
   fetchUsageReport($).catch(() => {})
   if (OPT.showAvatar) await registerSay($)
   $.clock.every(TICK_MS, () => (RUNNING ? pollTick($) : undefined))
-  for (const l of await readLinks($)) if (l.kind === 'Slack' && !l.sub) enrichSlack($, l.url).catch(() => {})
+  for (const l of await readLinks($)) enrichLink($, l)
   rescanTranscript($).catch(() => {})
   markRan('title')
   noteTitleFromTranscript($).catch(() => {})

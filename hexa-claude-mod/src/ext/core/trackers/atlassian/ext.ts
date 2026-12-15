@@ -15,6 +15,8 @@ export const atlassian: Ext = {
   link: (u, parts) => {
     if (!u.hostname.endsWith('.atlassian.net')) return null
     if (parts[0] === 'wiki') {
+      // The wiki itself, not a page in it: its site's name.
+      if (parts.length === 1 || (parts.length === 2 && parts[1] === 'home')) return { kind: 'Confluence', label: `${u.hostname.split('.')[0]} wiki` }
       const title = decodeURIComponent((parts[parts.length - 1] ?? '').replace(/\+/g, ' '))
       return { kind: 'Confluence', label: /^\d+$/.test(title) ? `page ${title}` : title }
     }

@@ -2,7 +2,9 @@ import type { SpLink } from '../../types'
 import { ago, clip, shortName } from '../ui/draw'
 import type { Cx } from './context'
 import { SLACK_KIND, slackKind } from './icons'
-import { plain } from './ui'
+
+// A row's words as they are: `plain` would take a channel's leading `#` for a heading mark.
+export const slackLine = (t: string) => t.replace(/[`*]+/g, '').replace(/\s+/g, ' ').trim()
 
 export function slackCard(cx: Cx) {
   const { Link, lnk, fit, S, Mark, Col, Cell, T, Age, Row, Folded, Card, Header, blocks } = cx
@@ -25,7 +27,7 @@ export function slackCard(cx: Cx) {
     Row(`s-${i}`, [
       Col(`s-${i}-m`, 2, S(`s-${i}-mk`, SLACK_KIND[slackKind(l.url)]!, 14, 14, slackKind(l.url))),
       notMe(l.sub) ? Col(`s-${i}-a`, 9, T(`s-${i}-at`, `${shortName(l.sub ?? '')}:`, { color: 'subtle' })) : null,
-      Cell(`s-${i}-lb`, <Link key={`s-${i}-l`} href={l.url} label={clip(/^https?:|slack\.com/.test(l.label) || !l.label ? 'Slack thread' : plain(l.label), notMe(l.sub) ? fit(15, 4) : fit(6, 3))} />),
+      Cell(`s-${i}-lb`, <Link key={`s-${i}-l`} href={l.url} label={clip(/^https?:|slack\.com/.test(l.label) || !l.label ? 'Slack thread' : slackLine(l.label),notMe(l.sub) ? fit(15, 4) : fit(6, 3))} />),
       Age(`s-${i}-g`, ago(msgAt(l.url) || l.at)),
     ])
   const rows: any[] = threads.slice(0, 5).map(sRow)
