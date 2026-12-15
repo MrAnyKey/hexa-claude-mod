@@ -3,7 +3,7 @@ import { readAgents } from '../work/agents'
 import { readKids, readTokens } from '../work/children'
 import { readAccess, readAwsProfiles, readCommitPipe, readCost, readItems, readFocus, readFold, readLinks, readLive, readMade, readMood, readPlan, readRecaps, readSnapshots, readSpeak, readTargets, readTicketOrder, readTickets, readUsed } from '../engine/state'
 import { readCreative } from '../ext/core/creative/renders'
-import { DEFAULT_LAYOUT, readLayout } from '../config/layout'
+import { DEFAULT_LAYOUT, activeLayout, hasOwn, readLayout } from '../config/layout'
 import { readThemes } from '../config/themes'
 import { readAvatars } from '../config/avatars'
 import type { OwnAvatar } from '../config/avatars'
@@ -21,7 +21,7 @@ import type { DemoScene } from './demo'
 // /hexa demo runs, the scenario's made-up one (demoWorld): the cards never ask which, so nothing of the session can
 // show in a recording, and a new piece of state is wired here once.
 
-export type Settings = { showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string; paneTheme: string; avatarArt: string; hideMeetingTitles: string }
+export type Settings = { showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string; paneTheme: string; avatarArt: string; hideMeetingTitles: string; layoutChoice: string }
 export type World = {
   targets: MrTarget[]
   snaps: Record<string, MrSnapshot>
@@ -49,6 +49,8 @@ export type World = {
   tokens: SpTokens
   subs: SpAgent[]
   layout: SpLayout
+  // The person has a layout of their own in the file (Settings offers Custom), whichever is drawn.
+  layoutOwn: boolean
   // The pane themes in ~/.hexa/themes (config/themes.ts), for Settings and the picked one.
   themes: PaneTheme[]
   // A person's own art in ~/.hexa/avatars (config/avatars.ts), for Settings.
@@ -84,7 +86,7 @@ export async function readWorld($: any): Promise<World> {
   const avatars = avatarsRead.list
   const own: World = {
     targets, snaps, links, folders: foldersOf(links, drv), parents: parentsOf(links, drv), calendar: cal, tickets, ticketOrder, access, aws, used, cost, plan, made, focus, commit, creative, agents, kids, risks, tokens, subs,
-    layout: layout.layout, themes, avatars, live, items, folds, mood, speak, recaps, update: live.update, updating: !!live.updating, updateStep: live.updateStep ?? '', channel: live.channel ?? '', settings: { ...OPT }, demo: null,
+    layout: activeLayout(layout), layoutOwn: hasOwn(layout), themes, avatars, live, items, folds, mood, speak, recaps, update: live.update, updating: !!live.updating, updateStep: live.updateStep ?? '', channel: live.channel ?? '', settings: { ...OPT }, demo: null,
   }
   const scene = demoScene()
   return scene ? demoWorld(scene, own) : own
@@ -100,6 +102,7 @@ export function demoWorld(scene: NonNullable<ReturnType<typeof demoScene>>, own:
     ...same, creative: scene.cr, agents: scene.ag, kids: scene.kids, subs: scene.ag, risks: risks ?? [],
     tokens: tokens ?? { input: 12_000, cacheWrite: 380_000, cacheRead: 9_400_000, output: 160_000 },
     layout: drawn,
+    layoutOwn: own.layoutOwn ?? false,
     themes: own.themes,
     avatars: own.avatars,
     live: own.live,

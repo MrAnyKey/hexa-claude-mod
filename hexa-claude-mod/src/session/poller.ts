@@ -2,7 +2,7 @@ import { checkAccess, fetchMe } from '../account/access'
 import { checkSleep, loadPet, noteArtName, say, showPet } from '../ui/avatar'
 import { pollAgents } from '../work/agents'
 import { pollJobs } from '../work/children'
-import { pollLayout, readLayout } from '../config/layout'
+import { activeLayout, hasOwn, pollLayout, readLayout } from '../config/layout'
 import { pollCalendar } from '../ext/core/meet/calendar'
 import { pollDrive } from '../ext/core/docs/folders'
 import { pollTermTheme } from '../pane/theme'
@@ -14,6 +14,7 @@ import { ACCESS_MS, ACTIVE, MR_FAST_MS, MR_SLOW_MS, SPEAK_MS, TICKET_MS } from '
 import { readAccess, readCommitPipe, readLinks, readLive, readSnapshots, readSpeak, readTargets, readTicketOrder, readTickets, updateSpeak } from '../engine/state'
 import { checkNewer } from '../engine/version'
 import { OPT } from '../shared/opts'
+import { setOpt } from '../account/settings'
 import { keyOf } from '../ext/core/git/refs'
 import { mrDue } from '../shared/view'
 import { fetchCommitPipe, fetchMr, lastRead, retryAt } from '../work/requests'
@@ -141,10 +142,15 @@ function run($: any, name: TaskName, info: any, force = false): Promise<unknown>
     case 'sleep': return checkSleep($)
     case 'title': return noteTitleFromTranscript($, info)
     case 'jobs': return pollJobs($, info)
-    case 'layout': return pollLayout($)
+    // The file changed after this load read it (by hand, or the agent's layout tool): the person's own is drawn.
+    case 'layout': return readLayout($).then(async before => {
+      await pollLayout($)
+      const after = await readLayout($)
+      if (before.mtime > 0 && after.mtime !== before.mtime && hasOwn(after) && OPT.layoutChoice === 'default') await setOpt($, 'layoutChoice', 'custom')
+    })
     case 'drive': return readLinks($).then(l => pollDrive($, l))
     // Only once the layout file was looked at: until then the default stands in, and it holds Meetings.
-    case 'calendar': return Promise.all([readLayout($), readLinks($)]).then(([k, l]) => (k.path ? pollCalendar($, k.layout.tabs.some(t => t.cards.includes('meetings')), force, l) : undefined))
+    case 'calendar': return Promise.all([readLayout($), readLinks($)]).then(([k, l]) => (k.path ? pollCalendar($, activeLayout(k).tabs.some(t => t.cards.includes('meetings')), force, l) : undefined))
     case 'termTheme': return pollTermTheme($)
     case 'themes': return pollThemes($)
     // the picked art's frames and name follow its folder (and the terminal's greeting its name)

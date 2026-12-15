@@ -132,7 +132,7 @@ export async function bandHook($: any, e: any, next: any) {
     helpers,
     limit: lim ? { name: lim.kind === 'five_hour' ? '5-hour' : 'weekly', pct: lim.pct, detail: reset(lim.resetsAt) } : null,
     finished: fin ? { n: fin.n, mins: fin.mins } : null,
-    meeting: meetingNow(w.links, w.calendar, w.layout.tabs.some(t => t.cards.includes('meetings')), w.settings.hideMeetingTitles === 'always', now),
+    meeting: meetingNow(w.links, w.calendar, w.layout.tabs.some(t => t.cards.includes('meetings')), w.settings.hideMeetingTitles, now),
   }, now)
 
   const showLine = w.settings.progressBand && !!line

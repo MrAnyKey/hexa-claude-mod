@@ -1,5 +1,5 @@
 import { takeHandoff } from './config/channel'
-import { LAYOUT_TOOL, PRESETS, addCards, hexaHome, layoutOp, layoutReport, pollLayout, readLayout, registerLayoutTool, writeLayout } from './config/layout'
+import { DEFAULT_LAYOUT, LAYOUT_TOOL, addCards, hexaHome, layoutOp, layoutReport, pollLayout, readLayout, registerLayoutTool, writeLayout } from './config/layout'
 import { EXTENSION_EXAMPLES } from './config/extension-examples'
 import { customReport, syncCustom } from './config/custom'
 import type { Register } from 'claude-code'
@@ -59,7 +59,7 @@ export const register: Register = (on, options) => {
     (BASE as any)[k] = k === 'cliAvatar' ? (CLI_AVATAR.includes(o[k]) ? o[k] : 'auto') : k === 'paneTheme' || k === 'avatarArt' ? (typeof o[k] === 'string' ? o[k] : '') : k === 'avatarSpeech' ? o[k] !== false : o[k] === true
   for (const k of Object.keys(OPT) as (keyof typeof OPT)[]) (OPT as any)[k] = BASE[k]
   // /hexa on|off works either way; with the pane off it is all the mod does.
-  const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout [dev | manager | minimal] | themes [add dusk] | avatars | extensions [add bitbucket | sync]' + DEMO_HINT + ' | debug [on | off | bisect]' }
+  const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout [reset] | themes [add dusk] | avatars | extensions [add bitbucket | sync]' + DEMO_HINT + ' | debug [on | off | bisect]' }
   on('command.run', { command: 'hexa' }, async ($, e) => {
     await loadOpts($)
     // Bare /hexa asks, the way the built-in pickers do.
@@ -70,9 +70,8 @@ export const register: Register = (on, options) => {
     // The tabs and their cards: where the file is and what it holds; `reset` writes the default.
     const lp = /^layout(?:\s+(\S+))?$/.exec(arg)
     if (lp) {
-      const name = lp[1] === 'reset' ? 'dev' : lp[1]
-      if (name && !PRESETS[name]) return { text: `No layout "${lp[1]}". Layouts: ${Object.keys(PRESETS).join(', ')}; reset is dev.` }
-      await (name ? writeLayout($, PRESETS[name]!) : pollLayout($))
+      if (lp[1] && lp[1] !== 'reset') return { text: `No layout "${lp[1]}". The layout is the default or your own: edit the file or ask in the chat; /hexa layout reset goes back to the default.` }
+      await (lp[1] ? writeLayout($, DEFAULT_LAYOUT) : pollLayout($))
       return { text: layoutReport(await readLayout($)) }
     }
     // The pane themes: what ~/.hexa/themes holds and what was wrong in it; `add <name>` writes one of the examples
@@ -256,7 +255,12 @@ export const register: Register = (on, options) => {
 
   // The agent's own pin (`mcp__hexa__track`): answered here, no permission prompt, nothing else runs.
   on('tool.call', { tool: TRACK }, async ($, e) => ({ result: await trackOp($, 'track', e).catch(() => 'Could not pin it.') }))
-  on('tool.call', { tool: LAYOUT_TOOL }, async ($, e) => ({ result: await layoutOp($, e).catch((x: any) => `Could not save the layout: ${String(x?.message ?? x)}`) }))
+  // The agent arranged the pane: what it saved is drawn (Settings → Layout → Custom).
+  on('tool.call', { tool: LAYOUT_TOOL }, async ($, e) => {
+    const result = await layoutOp($, e).catch((x: any) => `Could not save the layout: ${String(x?.message ?? x)}`)
+    if (/^Hexa's layout saved/.test(result)) await setOpt($, 'layoutChoice', 'custom')
+    return { result }
+  })
   on('tool.call', { tool: UNTRACK }, async ($, e) => ({ result: await trackOp($, 'untrack', e).catch(() => 'Could not unpin it.') }))
 
   on('tool.call', async ($, e, next) => {

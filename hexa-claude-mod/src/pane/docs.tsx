@@ -3,7 +3,7 @@ import { clip } from '../ui/draw'
 import type { Cx } from './context'
 import { docIdOf, isDocKind } from '../ext/core/docs/google'
 import { TRASH } from '../ext/core/docs/folders'
-import { docKey, docPlaces, hhmm, inMeeting, meetingsOf, titleOf } from '../ext/core/meet/meetings'
+import { docKey, docPlaces, hhmm, hidesTitles, meetingsOf, titleOf } from '../ext/core/meet/meetings'
 
 // The documents the session read or changed (Google Docs, Sheets, Slides, Forms, Drive), one line each: its kind's
 // glyph, its title, read or edited with the time, and a press that hands it to the chat to summarise; under their
@@ -31,7 +31,7 @@ export function docsCard(cx: Cx) {
   const withMeetings = cx.layout.tabs.some(t => t.cards.includes('meetings'))
   const ms = withMeetings ? meetingsOf(lnk, cx.world.calendar, Date.now()) : []
   const places = docPlaces(ms)
-  const hide = inMeeting(ms) || cx.world.settings.hideMeetingTitles === 'always'
+  const hide = hidesTitles(ms, cx.world.settings.hideMeetingTitles)
   const docs = docsOf(lnk).filter(l => !places.under.has(docKey(l.url)))
   if (!docs.length) return
   const handed = (l: SpLink) => live.handed?.key === `docs:${l.url}` && Date.now() - live.handed.at < 4000

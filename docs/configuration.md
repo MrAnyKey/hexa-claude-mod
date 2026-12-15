@@ -145,9 +145,8 @@ Changing it:
 - by hand, in the file;
 - from the chat: "move Jira to More", "put Usage first". Claude changes it through Hexa's deferred `layout` tool;
 - `/hexa layout` shows it, `/hexa layout reset` writes the default;
-- Settings → Layout, or `/hexa layout dev|manager|minimal`: the layouts Hexa ships. **Dev** is the default above;
-  **Manager** is Day (Meetings, Docs, Jira, Links), Usage, More (the rest); **Minimal** is Work (helpers, pipelines,
-  merge requests, Docs) and More (the rest). Each holds every card, only the order differs. Over a layout of your own, Settings asks for a second press before it replaces it.
+- Settings → Layout: Default, or over your own Default | Custom (per account; Default keeps your own in its file, and
+  saving a layout turns Custom on); Reset writes the default over your own on a second press.
 
 With the Meetings card in the layout, Hexa reads today's events from your Google Calendar connector itself, read-only,
 every three minutes, once for all your sessions; it keeps an event's time, title, Meet link and attached documents, never who is invited. The Now
@@ -155,7 +154,7 @@ card names the session's own meeting today (one it holds a document or the Meet 
 warns of the soonest, amber two minutes either side of its start. The Meetings card shows only in a session that has
 to do with meetings: it used the calendar, holds a Meet link or a meeting's document. A document of the session that
 no meeting of today holds is looked up in the calendar, two weeks either side, and its meeting shows with its date.
-While a meeting runs every meeting title reads "Meeting" (Settings → Hide meeting titles: In meetings | Always). Without the card (a layout of your own that leaves it out) nothing of the calendar is read; without a calendar
+While a meeting runs every meeting title reads "Meeting" (Settings → Hide meeting titles: In meetings, the default | On, at all times | Off, never). Without the card (a layout of your own that leaves it out) nothing of the calendar is read; without a calendar
 connector the card shows only the Meet links the session holds.
 
 ## Commands
@@ -164,7 +163,7 @@ connector the card shows only the Meet links the session holds.
 |---|---|
 | `/hexa on` / `/hexa off` | the pane for this account |
 | `/hexa refresh` | fetch everything now (also ↻ in the Now card) |
-| `/hexa layout [dev \| manager \| minimal \| reset]` | the layout file; a shipped layout; or the default back |
+| `/hexa layout [reset]` | the layout file; or the default back |
 | `/hexa themes [add dusk]` | the themes in `~/.hexa/themes` and what is wrong in any; write the example |
 | `/hexa avatars` | the art in `~/.hexa/avatars`, its names and moods, and what is wrong in any |
 | `/hexa extensions [add <name> \| sync]` | what is loaded; make an example; copy TypeScript ones in now |

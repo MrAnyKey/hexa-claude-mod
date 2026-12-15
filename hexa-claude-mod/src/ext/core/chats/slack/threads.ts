@@ -35,7 +35,7 @@ export async function enrichSlack($: any, url: string) {
     .trim()
   if (!clean && !author) return
   // The channel's name leads, when Slack gives it (`#name`), so the row says where the thread is.
-  const chan = await slackChannelName($, server, channel).catch(() => '')
+  const chan = /^D[A-Z0-9]{6,}$/.test(channel) ? '' : await slackChannelName($, server, channel).catch(() => '')
   const what = clean ? clean.slice(0, 90) : `Thread by ${author}`
   const label = chan ? `#${chan} · ${what}` : what
   await updateLinks($, list => list.map(l => (l.url === url ? { ...l, label, sub: author } : l)))

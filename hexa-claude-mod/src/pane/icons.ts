@@ -99,3 +99,13 @@ export function statusCircleSrc(st: string): string {
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">${ring}${g[st] ?? ''}</svg>`
 }
+
+// The Now card's meeting roles: one width (the 5-cell column, 37 px) so both times start on one line, in colours that
+// read on a light and a dark pane alike (a picture cannot know the theme): "now" solid green with white text (4.2:1),
+// "next" outlined in one grey with its text (4.5:1 on white, 3.7:1 on the dark pane).
+export function rolePillSrc(role: 'now' | 'next'): string {
+  const font = `text-anchor="middle" font-size="12" font-weight="500" font-family="'Segoe UI',-apple-system,system-ui,sans-serif"`
+  return role === 'now'
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="37" height="16" viewBox="0 0 37 16"><rect width="37" height="16" rx="4" fill="#3f8a4d"/><text x="18.5" y="12" ${font} fill="#ffffff">now</text></svg>`
+    : `<svg xmlns="http://www.w3.org/2000/svg" width="37" height="16" viewBox="0 0 37 16"><rect x="0.5" y="0.5" width="36" height="15" rx="4" fill="none" stroke="#777777"/><text x="18.5" y="12" ${font} fill="#777777">next</text></svg>`
+}

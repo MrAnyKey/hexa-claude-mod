@@ -49,7 +49,7 @@ export function bandLine(i: BandInput, now = Date.now()): BandLine | null {
   }
   if (i.meeting) {
     const m = i.meeting
-    all.push({ kind: 'meeting', color: BAND.amber, light: 'dot', word: 'Meeting', subject: `${m.title} · ${m.inMin > 0 ? `in ${m.inMin} min` : 'now'}`, tab: 'work', short: 'meeting' })
+    all.push({ kind: 'meeting', color: BAND.amber, light: 'dot', word: 'Meeting', subject: [m.title, m.inMin > 0 ? `in ${m.inMin} min` : 'now'].filter(Boolean).join(' · '), tab: 'work', short: 'meeting' })
   }
   if (i.failed.length) {
     const f = i.failed[0]!

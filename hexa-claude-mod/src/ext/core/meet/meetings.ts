@@ -58,6 +58,8 @@ export function meetingsOf(links: SpLink[], cal: Calendar, now: number): Meeting
 
 // A meeting runs now: its titles hide while it does.
 export const inMeeting = (ms: Meeting[]) => ms.some(m => m.state === 'live')
+// Whether titles read "Meeting": Settings → Hide meeting titles, In meetings (while one runs, the default), Always or Never.
+export const hidesTitles = (ms: Meeting[], setting: string) => (setting === 'never' ? false : setting === 'always' || inMeeting(ms))
 
 // Today's meetings still to come or running, soonest first, from a fresh read (none from a stale or failed one).
 function ahead(ms: Meeting[], cal: Calendar, now: number): Meeting[] {
@@ -68,6 +70,11 @@ function ahead(ms: Meeting[], cal: Calendar, now: number): Meeting[] {
 export function nextMeeting(ms: Meeting[], cal: Calendar, now: number): Meeting | null {
   const a = ahead(ms, cal, now)
   return a.find(m => m.mine) ?? a[0] ?? null
+}
+// While the Now card's meeting runs: the soonest one today that starts after it, where to go when it ends.
+export function afterMeeting(ms: Meeting[], cal: Calendar, now: number, cur: Meeting | null): Meeting | null {
+  if (!cur || cur.state !== 'live' || cur.start === undefined) return null
+  return ahead(ms, cal, now).find(m => m.key !== cur.key && m.state === 'upcoming' && m.start! >= cur.start!) ?? null
 }
 // The band's meeting: the soonest about to start or just started, whichever the session is about.
 export function soonMeeting(ms: Meeting[], cal: Calendar, now: number): Meeting | null {
@@ -102,11 +109,13 @@ export const dayOf = (t: number) => `${MON[new Date(t).getMonth()]} ${new Date(t
 // A meeting's title as shown: "Meeting" while one runs (or always, when the person set it so).
 export const titleOf = (m: Meeting, hide: boolean) => (hide && m.state !== 'touched' ? 'Meeting' : m.title)
 
-// What the band says of a meeting: one about to start or just started, while the layout holds Meetings.
-export function meetingNow(links: SpLink[], cal: Calendar, holds: boolean, hideAlways: boolean, now: number): { title: string; inMin: number } | null {
+// What the band says of a meeting: one about to start or just started, while the layout holds Meetings. A hidden title
+// is empty: the band's own word already says "Meeting".
+export function meetingNow(links: SpLink[], cal: Calendar, holds: boolean, setting: string, now: number): { title: string; inMin: number } | null {
   if (!holds) return null
   const ms = meetingsOf(links, cal, now)
   const n = soonMeeting(ms, cal, now)
   if (!n) return null
-  return { title: titleOf(n, inMeeting(ms) || hideAlways), inMin: Math.max(0, Math.ceil((n.start! - now) / 60_000)) }
+  const hide = hidesTitles(ms, setting)
+  return { title: hide && n.state !== 'touched' ? '' : n.title, inMin: Math.max(0, Math.ceil((n.start! - now) / 60_000)) }
 }

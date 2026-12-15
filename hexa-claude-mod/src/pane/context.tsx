@@ -2,7 +2,7 @@ import type { MrJob } from '../../types'
 import { workItems } from '../shared/view'
 import { ACTIVE } from '../shared/constants'
 import { updateFold, updateTab } from '../engine/state'
-import { askClaude, askClose, pickPreset, copyText, greet, openAgent, openSession, openUrl, reloadMod, toast } from './actions'
+import { askClaude, askClose, resetLayout, copyText, greet, openAgent, openSession, openUrl, reloadMod, toast } from './actions'
 import { refreshNow } from '../session/session'
 import { applyUpdate } from '../config/update'
 import { switchChannel } from '../config/channel'
@@ -72,7 +72,7 @@ export async function paneContext($: any, e: any, read?: World) {
     toast: (text: string) => toast($, text),
     setOpt: (field: keyof Opts, value: boolean | string) => setOpt($, field, value),
     askClose: () => askClose($),
-    preset: (name: string) => () => (demo ? toast($, 'Demo: nothing is changed') : pickPreset($, name)),
+    resetLayout: () => (demo ? toast($, 'Demo: nothing is changed') : resetLayout($)),
     greet: () => greet($),
     // In the demo a press only says what it would do: nothing of a made-up session goes into the prompt box.
     // A subagent's title: its transcript in the main view; in the demo a toast, its ids being made up.

@@ -1,12 +1,13 @@
 import { avatarName, loadPet, noteArtName, showPet } from '../ui/avatar'
 import { PANE_NATIVE } from '../shared/constants'
 import { updateLive, updateSpeak } from '../engine/state'
+import { installOf } from '../shared/install'
 
 // Settings: the plugin's userConfig is shared by every Claude reading this config folder (two desktop
 // accounts included), so each account keeps its own choices over it, by the session's organisation.
-export type Opts = { sessionPane: boolean; showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string; paneTheme: string; avatarArt: string; hideMeetingTitles: string }
+export type Opts = { sessionPane: boolean; showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string; paneTheme: string; avatarArt: string; hideMeetingTitles: string; layoutChoice: string }
 
-export const BASE: Opts = { sessionPane: false, showAvatar: false, avatarSpeech: true, progressBand: false, paneButton: false, autoUpdate: false, nerdFont: false, cliAvatar: 'auto', paneTheme: '', avatarArt: '', hideMeetingTitles: 'meetings' }
+export const BASE: Opts = { sessionPane: false, showAvatar: false, avatarSpeech: true, progressBand: false, paneButton: false, autoUpdate: false, nerdFont: false, cliAvatar: 'auto', paneTheme: '', avatarArt: '', hideMeetingTitles: 'meetings', layoutChoice: 'custom' }
 
 // Whether the pane runs in this session: its hooks are registered, but this account may have it off.
 export let RUNNING = false
@@ -19,14 +20,13 @@ export async function loadOpts($: any) {
   ORG = (await $.env.get('CLAUDE_CODE_ORGANIZATION_UUID').catch(() => undefined)) || ''
   const acct = ((await $.store.get(acctKey(ORG)).catch(() => undefined)) ?? {}) as Partial<Opts>
   const all = { ...BASE, ...acct }
-  Object.assign(OPT, { showAvatar: all.showAvatar === true, avatarSpeech: all.avatarSpeech !== false, progressBand: all.progressBand === true, paneButton: all.paneButton === true, autoUpdate: all.autoUpdate === true, nerdFont: all.nerdFont === true, cliAvatar: CLI_AVATAR.includes(all.cliAvatar) ? all.cliAvatar : 'auto', paneTheme: typeof all.paneTheme === 'string' ? all.paneTheme : '', avatarArt: typeof all.avatarArt === 'string' ? all.avatarArt : '', hideMeetingTitles: HIDE_TITLES.includes(all.hideMeetingTitles) ? all.hideMeetingTitles : 'meetings' })
+  Object.assign(OPT, { showAvatar: all.showAvatar === true, avatarSpeech: all.avatarSpeech !== false, progressBand: all.progressBand === true, paneButton: all.paneButton === true, autoUpdate: all.autoUpdate === true, nerdFont: all.nerdFont === true, cliAvatar: CLI_AVATAR.includes(all.cliAvatar) ? all.cliAvatar : 'auto', paneTheme: typeof all.paneTheme === 'string' ? all.paneTheme : '', avatarArt: typeof all.avatarArt === 'string' ? all.avatarArt : '', hideMeetingTitles: HIDE_TITLES.includes(all.hideMeetingTitles) ? all.hideMeetingTitles : 'meetings', layoutChoice: all.layoutChoice === 'default' ? 'default' : 'custom' })
   RUNNING = BASE.sessionPane && all.sessionPane !== false
 }
 
 // The plugin's own userConfig row, as the /config menu would set it (the module reloads with it).
 async function setGlobal($: any, field: string, value: boolean | string) {
-  const rows = await $.config.list()
-  const row = rows.find((r: any) => r.key.startsWith('hexa') && r.key.endsWith(`.${field}`))
+  const row = ownConfigRow(await $.config.list(), String($.plugin.root ?? ''), field)
   if (row) await $.config.set({ key: row.key, value })
 }
 
@@ -58,3 +58,11 @@ export async function registerSay($: any) {
 
 export { CLI_AVATAR, OPT } from '../shared/opts'
 import { CLI_AVATAR, HIDE_TITLES, OPT } from '../shared/opts'
+
+// This copy's own /config row (`hexa@hexa-dev.<field>`): while a channel switch has both copies on, the other one's is
+// listed too. A Hexa loaded from a folder has no install to name its row: the first row of Hexa's for the field.
+export function ownConfigRow(rows: { key: string }[], root: string, field: string): { key: string } | undefined {
+  const at = installOf(root)
+  const own = at ? `${at.plugin}@${at.marketplace}.${field}` : ''
+  return rows.find(r => r.key === own) ?? rows.find(r => r.key.startsWith('hexa') && r.key.endsWith(`.${field}`))
+}

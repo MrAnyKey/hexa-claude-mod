@@ -212,8 +212,8 @@ export type SpLive = {
   demo: string
   // When the Settings card asked "Close pane?".
   closeAskAt: number
-  // A press on a layout in Settings over the person's own one: which, and when (a second press replaces it).
-  presetAsk?: { name: string; at: number }
+  // When Settings → Reset was pressed over the person's own layout (a second press within 5 s writes the default).
+  resetAskAt?: number
   // The hint or suggestion last handed to Claude ("Ask Claude ›"), and when: its row says so for a few seconds.
   handed?: { key: string; at: number }
   // The band's details unfolded for this state of its line ("helpers", "waits", "failed"), or none.

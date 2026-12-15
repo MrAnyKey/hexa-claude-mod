@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { SpLayout } from '../../types'
 import { CARD_LIST } from '../pane/card-list'
+import { OPT } from '../shared/opts'
 
 // The pane's tabs and which cards each one holds, from a file the person keeps: `~/.hexa/config/layout.json` (`~/.hexa`,
 // Hexa's own folder beside Claude's, holds `config/` and `extensions/`; `HEXA_HOME` moves it). Edited by hand, or from
@@ -22,29 +23,9 @@ export const DEFAULT_LAYOUT: SpLayout = {
   ],
 }
 
-// The layouts Hexa ships, switched in one press from Settings or with /hexa layout <name>: each holds every card, only
-// the order differs (Dev the session's work first, Manager the day's meetings and documents, Minimal the few a session
-// needs on Work and the rest under More).
-export const PRESETS: Record<string, SpLayout> = {
-  dev: DEFAULT_LAYOUT,
-  manager: {
-    tabs: [
-      { id: 'day', label: 'Day', cards: ['meetings', 'docs', 'jira', 'links'] },
-      { id: 'usage', label: 'Usage', cards: ['usage'] },
-      { id: 'more', label: 'More', cards: ['slack', 'agents', 'pipeline', 'mrs', 'creative', 'status', 'feedback', 'settings'] },
-    ],
-  },
-  minimal: {
-    tabs: [
-      { id: 'work', label: 'Work', cards: ['agents', 'pipeline', 'mrs', 'docs'] },
-      { id: 'more', label: 'More', cards: ['usage', 'meetings', 'jira', 'slack', 'creative', 'links', 'status', 'feedback', 'settings'] },
-    ],
-  },
-}
-export const PRESET_LABEL: Record<string, string> = { dev: 'Dev', manager: 'Manager', minimal: 'Minimal' }
-// Which preset a layout is ('' for one of the person's own).
-export function presetOf(l: SpLayout): string {
-  return Object.keys(PRESETS).find(k => layoutText(PRESETS[k]!) === layoutText(l)) ?? ''
+// Whether a layout is the default (else it is the person's own).
+export function isDefault(l: SpLayout): boolean {
+  return layoutText(l) === layoutText(DEFAULT_LAYOUT)
 }
 
 // A layout from what the file says: unknown cards and repeats dropped, empty tabs dropped, Settings always reachable
@@ -213,7 +194,11 @@ export function layoutReport(k: Kept): string {
     '',
     ...(k.problems.length ? [`Fixed in the file: ${k.problems.join('; ')}`] : []),
     `Cards: ${Object.keys(CARDS).join(', ')}.`,
-    `Layouts Hexa ships: ${Object.values(PRESET_LABEL).join(', ')} (now: ${PRESET_LABEL[presetOf(k.layout)] ?? 'your own'}); /hexa layout <name> switches.`,
-    'Edit the file, or ask in the chat (for example "move Jira to More"); /hexa layout reset goes back to the default.',
+    `Now: ${!hasOwn(k) ? 'the default' : OPT.layoutChoice === 'default' ? 'the default; your own is kept (Settings → Layout → Custom)' : 'your own'}. Edit the file, or ask in the chat (for example "move Jira to More"); /hexa layout reset goes back to the default.`,
   ].join('\n')
 }
+
+// The layout the pane draws: the person's own while Settings → Layout is Custom, else the default. The own one stays in
+// its file either way; Reset writes the default over it.
+export const hasOwn = (k: Kept) => k.mtime > 0 && !isDefault(k.layout)
+export const activeLayout = (k: Kept): SpLayout => (OPT.layoutChoice === 'default' || !hasOwn(k) ? DEFAULT_LAYOUT : k.layout)

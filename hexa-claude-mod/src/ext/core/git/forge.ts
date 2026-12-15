@@ -43,5 +43,12 @@ export async function cliLogin(r: Reader, cli: 'glab' | 'gh', host: string, who:
   const ran = await r.run([cli, 'auth', 'status', '--hostname', host])
   if (optional && ran.exitCode === 127) return null
   const as = (ran.stdout + ran.stderr).match(who)?.[1]
-  return { name: cli, ok: ran.exitCode === 0, detail: as ? `as ${as}` : firstLine(ran.stderr || ran.stdout), isProd: false }
+  return { name: cli, ok: ran.exitCode === 0, detail: as ? `as ${as}` : cliProblem(ran.exitCode, firstLine(ran.stderr || ran.stdout)), isProd: false }
+}
+
+// A CLI's failure as a person reads it in Status: "not installed" for a program that is not there, else its own words
+// without the engine's wording around them ("hexa: $.process.run(glab) failed to start: …").
+export function cliProblem(exitCode: number, line: string): string {
+  if (exitCode === 127 || /ENOENT|not found in \$PATH|Executable not found/i.test(line)) return 'not installed (not on PATH)'
+  return line.replace(/^hexa:\s*\$\.process\.run\([^)]*\)\s*(failed to start:\s*)?/i, '').trim() || `exit ${exitCode}`
 }

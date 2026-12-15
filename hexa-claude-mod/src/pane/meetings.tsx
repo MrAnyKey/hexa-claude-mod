@@ -3,7 +3,7 @@ import { clip } from '../ui/draw'
 import type { Cx } from './context'
 import type { CalDoc } from '../ext/core/meet/calendar'
 import type { Meeting } from '../ext/core/meet/meetings'
-import { dayOf, docKey, hhmm, inMeeting, isNotes, meetingsOf, meetsHere, titleOf } from '../ext/core/meet/meetings'
+import { dayOf, docKey, hhmm, hidesTitles, isNotes, meetingsOf, meetsHere, titleOf } from '../ext/core/meet/meetings'
 
 // The meetings of the day, of the session's documents on other days, and of its Meet links: one line each (the time or
 // the date, the title, Join or ended), an upcoming or live one's documents under it (two, then +N docs), an ended
@@ -20,7 +20,7 @@ export function meetingsCard(cx: Cx) {
   const ms = meetingsOf(lnk, cal, now)
   const read = cal.found && cal.at > 0
   if (!meetsHere(ms, !!world.used?.calendar)) return
-  const hide = inMeeting(ms) || world.settings.hideMeetingTitles === 'always'
+  const hide = hidesTitles(ms, world.settings.hideMeetingTitles)
   const held = new Map(lnk.map(l => [docKey(l.url), l] as [string, SpLink]))
   const right = (key: string, width: number, node: any) => (
     <Box key={key} width={width} flexShrink={0} flexDirection="row" justifyContent="flex-end">{node}</Box>

@@ -73,8 +73,8 @@ are the default ones.
 - **Cost and limits** — the session's cost, how long it has run and the plan; the 5-hour and weekly limits (per model
   too) with when each resets, amber from 70 % used, red from 90 %.
 - **Monthly spend** — on Enterprise, or with extra usage on, the month's spend against the limit.
-- **Next meeting** — today's next meeting with Join, amber two minutes either side of its start (while the layout holds
-  the Meetings card).
+- **Next meeting** — today's next meeting with Join, amber two minutes either side of its start; while it runs, the one after
+  it too: a green "now" pill on the running one and an outlined grey "next" pill on the one after, to know where to go (while the layout holds the Meetings card).
 - **AWS and kube** — the AWS profile and role, or the kube context and namespace, the session uses now.
 - **Warning pill** — DANGER, CAUTION or PROD by the title ([Prod and risky actions](#prod-and-risky-actions)).
 - **Updates** — a newer Hexa on its marketplace (checked every 30 minutes): one press puts it in, then Enter reloads.
@@ -96,7 +96,8 @@ are the default ones.
 - **Merge requests** (Work) — every GitLab merge request and GitHub pull request the session touched, one line each,
   grouped by who acts next: Needs fixing, Running, Waiting for Atlantis apply, Waiting for approval, Ready to merge.
 - **Merge requests** (Work) — approval and comment pills on every line; a press opens its pipeline and jobs, Expand all
-  opens them all. Forgejo and Gitea pull requests show by their links.
+  opens them all. Forgejo and Gitea pull requests show by their links. GitLab is read through `glab`, or through the
+  session's GitLab MCP server where `glab` cannot; one that cannot be read says "unavailable · why ›", a press asks Claude why.
 - **Creative apps** (Work) — the Blender file and scene and the DaVinci Resolve project and timeline the session
   worked in; Blender and HyperFrames renders as frame N of M with the time left; Resolve's render status. Hidden when
   neither app was used.
@@ -117,7 +118,7 @@ are the default ones.
   with a verdict on the cache, and the sessions it started.
 - **Links** (More) — every other page the session opened, each with its service's mark and a short name.
 - **Status** (More) — the connectors and CLI logins this session used (Atlassian, GitLab, Slack, Datadog, AWS, `glab`,
-  `gh`, your calendar); a connector that is down shows even while the card is folded.
+  `gh`, your calendar); while one is down the card opens by itself (unless you closed it), with "why ›" to ask Claude why.
 - **Feedback** (More) — Report a bug, Request a feature: the site's form, opened with your Hexa version, OS, Claude Code
   version and pane filled in.
 - **Settings** (More) — every switch below, per account: the pane, Anime extras and her speech, the progress band, the
@@ -129,14 +130,13 @@ are the default ones.
 ### Tabs and layouts
 
 - **Tabs** — under the Now card; a tab you are not on shows a count and a red dot when one of its cards needs a fix.
-- **Dev** (the default) — Work (Agents & sessions, Work in progress, Creative apps, Merge requests, Jira, Docs, Slack,
+- **Default** — Work (Agents & sessions, Work in progress, Creative apps, Merge requests, Jira, Docs, Slack,
   Meetings), Usage, More (Links, Status, Feedback, Settings).
-- **Manager** — Day (Meetings, Docs, Jira, Links), Usage, More (the rest).
-- **Minimal** — Work (Agents & sessions, Work in progress, Merge requests, Docs), More (the rest).
-- **Switching** — Settings → Layout or `/hexa layout <name>`; over a layout of your own, Settings asks first.
 - **Your own** — `~/.hexa/config/layout.json`: up to six tabs, their labels and cards in order; a card in no tab is
   hidden, Settings always stays. Edit it by hand or ask in the chat ("move Jira to More"); a broken file keeps the last
-  good layout ([docs/configuration.md](docs/configuration.md#the-layout-tabs-and-cards)).
+  good layout. Settings → Layout: Default or Custom (your own is kept while Default shows); Reset (a second press) or
+  `/hexa layout reset` writes the default over it
+  ([docs/configuration.md](docs/configuration.md#the-layout-tabs-and-cards)).
 
 ### Above the prompt
 
@@ -203,7 +203,7 @@ Hexa warns, it never blocks.
 - `/hexa` — asks whether the pane is on or off for this account.
 - `/hexa on`, `/hexa off` — the pane for this account.
 - `/hexa refresh` — fetch everything now (↻ in the Now card does the same).
-- `/hexa layout` — the layout and its file; `dev`, `manager` or `minimal` switches, `reset` goes back to the default.
+- `/hexa layout` — the layout and its file; `reset` goes back to the default.
 - `/hexa themes` — the themes in `~/.hexa/themes` and what is wrong in any; `add dusk` writes the example.
 - `/hexa avatars` — the art in `~/.hexa/avatars`, its names and moods, and what is wrong in any.
 - `/hexa extensions` — what is loaded and what is wrong; `add bitbucket` or `add sentry` makes an example, `sync` loads
