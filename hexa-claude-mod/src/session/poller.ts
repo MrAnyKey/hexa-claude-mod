@@ -18,7 +18,7 @@ import { setOpt } from '../account/settings'
 import { keyOf } from '../ext/core/git/refs'
 import { mrDue } from '../shared/view'
 import { fetchCommitPipe, fetchMr, lastRead, retryAt } from '../work/requests'
-import { fetchTicket } from '../ext/core/trackers/atlassian/jira'
+import { askSiteAgain, fetchTicket } from '../ext/core/trackers/atlassian/jira'
 import { checkUpdate } from '../config/update'
 import { noteTitleFromTranscript } from './title'
 import { fetchUsageReport, refreshCost } from '../account/usage'
@@ -66,6 +66,7 @@ async function pollTickets($: any) {
   }
 }
 async function refreshTickets($: any) {
+  askSiteAgain()
   await Promise.all((await readTicketOrder($)).map(k => fetchTicket($, k).catch(() => {})))
 }
 
