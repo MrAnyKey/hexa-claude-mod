@@ -11,13 +11,13 @@ import { BOX, LOOK } from './ui'
 const BARS = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16"><path d="M2.5 13.5h11M4.75 11V8.5M8 11V5.5M11.25 11V3" fill="none" stroke="#a0a0a0" stroke-width="1.4" stroke-linecap="round"/></svg>'
 // The sub-cards' marks, in the same line art: a hint, the money, the models, the tokens, the sessions it started.
 const subMark = (path: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16"><g fill="none" stroke="#a0a0a0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${path}</g></svg>`
-const SUB_MARK: Record<string, string> = {
+const SUB_MARK = {
   adv: subMark('<path d="M6 11.5h4M6.5 13.5h3M6 11.5c0-1.5-2.5-2.5-2.5-5a4.5 4.5 0 0 1 9 0c0 2.5-2.5 3.5-2.5 5"/>'),
   money: subMark('<path d="M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0zM10 6.2C9.6 5.5 8.9 5.2 8 5.2c-1.1 0-2 .6-2 1.4 0 1.9 4 1 4 2.8 0 .8-.9 1.4-2 1.4-.9 0-1.6-.3-2-1M8 3.8v1.4M8 10.8v1.4"/>'),
   models: subMark('<path d="M8 2l5.5 2.75L8 7.5 2.5 4.75zM2.5 8l5.5 2.75L13.5 8M2.5 11.25l5.5 2.75 5.5-2.75"/>'),
   tok: subMark('<path d="M2.75 2.75h3.5v3.5h-3.5zM9.75 2.75h3.5v3.5h-3.5zM2.75 9.75h3.5v3.5h-3.5zM9.75 9.75h3.5v3.5h-3.5z"/>'),
   kids: subMark('<path d="M2 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zM11 4a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zM11 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zM5 8h1.5M6.5 8c2 0 2-4 4.5-4M6.5 8c2 0 2 4 4.5 4"/>'),
-}
+} as const
 
 // The cost-per-hour chart's height in whole rows (20 px each): its box is exactly this tall and clips; its picture is
 // as tall in px.

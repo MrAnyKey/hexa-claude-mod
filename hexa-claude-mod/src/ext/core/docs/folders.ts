@@ -9,7 +9,8 @@ import { docIdOf, isDocKind } from './google'
 // Drive connector: read-only, a few reads a tick, each once, a failed one waiting longer each time.
 
 type Read = { at: number; fails?: number }
-export type Drive = { parent: Record<string, Read & { id?: string; trashed?: boolean }>; folder: Record<string, Read & { name?: string }> }
+import type { Drive } from '../../../../types'
+export type { Drive }
 export const drive = atom({ plugin: 'hexa', key: 'drive' } as const, { parent: {}, folder: {} } as Drive, { shape: 'drive-1' })
 export function readDrive($: any): Promise<Drive> {
   return read($, drive)

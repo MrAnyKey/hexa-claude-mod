@@ -8,14 +8,9 @@ import type { SpLink } from '../../../../types'
 // Today's meetings from the person's Google Calendar connector, read by Hexa itself (read-only) while the layout holds
 // the Meetings card. An event keeps only what the pane shows: never its people, their answers or its description.
 
-// `kind`: the glyph for a document that is not Google's own: Claude's meeting notes reuse the grey Drive file's.
-export type CalDoc = { id: string; title: string; url: string; kind?: string }
-export type CalEvent = { id: string; title: string; start: number; end: number; allDay: boolean; meet?: string; join?: string; link?: string; docs: CalDoc[] }
-// `found`: a Calendar connector is there; `at`: the last good read; `error` and `failedAt`: the last read failed.
-// `byDoc`: the meeting each of the session's documents belongs to on another day (none: looked, found none).
-export type DocMeet = { at: number; ev?: CalEvent; failed?: boolean }
-// `held`: the events the session opened itself (heldEvents), joined in when the pane reads its world.
-export type Calendar = { found: boolean; events: CalEvent[]; at: number; error?: string; failedAt?: number; byDoc?: Record<string, DocMeet>; held?: CalEvent[] }
+// The calendar types (CalDoc, CalEvent, DocMeet, Calendar) live in types/: the state contract names them.
+import type { CalDoc, CalEvent, DocMeet, Calendar } from '../../../../types'
+export type { CalDoc, CalEvent, DocMeet, Calendar }
 export const calendar = atom({ plugin: 'hexa', key: 'calendar' } as const, { found: false, events: [], at: 0 } as Calendar, { shape: 'calendar-1' })
 // The events the session itself opened (a calendar's get_event), by id: its own meetings, on whatever day they are.
 // Apart from `calendar`, which the poll rebuilds from the account's shared read.

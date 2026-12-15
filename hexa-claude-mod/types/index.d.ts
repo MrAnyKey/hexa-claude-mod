@@ -246,6 +246,19 @@ export type SpAgent = {
   usage?: SpTokens
 }
 
+// Today's meetings from the Google Calendar connector (meet/calendar.ts). An event keeps only what the pane shows.
+// `kind`: the glyph for a document that is not Google's own: Claude's meeting notes reuse the grey Drive file's.
+export type CalDoc = { id: string; title: string; url: string; kind?: string }
+export type CalEvent = { id: string; title: string; start: number; end: number; allDay: boolean; meet?: string; join?: string; link?: string; docs: CalDoc[] }
+// `byDoc`: the meeting each of the session's documents belongs to on another day (none: looked, found none).
+export type DocMeet = { at: number; ev?: CalEvent; failed?: boolean }
+// `found`: a Calendar connector is there; `at`: the last good read; `error` and `failedAt`: the last read failed;
+// `held`: the events the session opened itself (heldEvents), joined in when the pane reads its world.
+export type Calendar = { found: boolean; events: CalEvent[]; at: number; error?: string; failedAt?: number; byDoc?: Record<string, DocMeet>; held?: CalEvent[] }
+// Each document's Drive folder and each folder's name, for the Docs card's groups (docs/folders.ts).
+export type DriveRead = { at: number; fails?: number }
+export type Drive = { parent: Record<string, DriveRead & { id?: string; trashed?: boolean }>; folder: Record<string, DriveRead & { name?: string }> }
+
 declare module 'claude-code' {
   interface PluginState {
     'hexa': {
@@ -282,6 +295,10 @@ declare module 'claude-code' {
       avatars: Shaped<{ list: { id: string; name: string; moods: string[]; problems: string[]; stamp: string }[]; problems: string[]; dir: string; sig: string }>
       // Extensions' own data: extension id → key → one read (items.ts).
       items: Shaped<SpItems>
+      calendar: Shaped<Calendar>
+      // The events the session itself opened (a calendar's get_event), by id, apart from the poll's `calendar`.
+      heldEvents: Shaped<Record<string, CalEvent>>
+      drive: Shaped<Drive>
     }
   }
 }
