@@ -6,11 +6,13 @@ import { OPT } from '../account/settings'
 import { installOf } from '../shared/install'
 import { say } from '../ui/avatar'
 import type { Install } from '../shared/install'
+import { settleUpdate } from '../shared/update-flow'
 export { installOf } from '../shared/install'
 
 // Updates for an installed Hexa (<config>/plugins/cache/<marketplace>/<plugin>/<version>): every UPDATE_MS and on ↻ its
-// marketplace is updated in that config folder and the version it offers read; a newer one shows "Hexa X available ·
-// update" in the Now card, or goes in at once with "Update automatically". A folder-loaded Hexa has `checkNewer`.
+// marketplace is updated in that config folder and the version it offers read; a newer one shows "Hexa X is out ·
+// update" in the Now card, or, with "Update automatically", goes in at once and is never offered (shared/update-flow.ts
+// says what each state reads). A folder-loaded Hexa has `checkNewer`.
 
 // Every half hour (six hours let a release go unseen for most of a day); the check is a local
 // git fetch of the marketplace.
@@ -19,6 +21,8 @@ let UPDATE = ''
 let updating = false
 // The version this load put in already (it runs after /reload-plugins): not put in again every UPDATE_MS.
 let installed = ''
+// A version whose install failed in this load: not tried again by itself, only by the line's "try again".
+let failed = ''
 
 
 // The version the marketplace's copy offers: its marketplace.json names the plugin's folder.
@@ -45,13 +49,14 @@ export async function checkUpdate($: any, force = false) {
   await run($, ['claude', 'plugin', 'marketplace', 'update', at.marketplace], 120_000, env)
   const v = await offered($, at)
   const next = v && newerThan(v, VERSION) ? v : ''
-  if (next !== UPDATE) {
-    UPDATE = next
-    await updateLive($, l => ({ ...l, update: UPDATE, updating }))
-    // Good news, said once per version in green (with her speech on); the Now card's line stays.
-    if (next) await say($, `Hexa ${next} is out`, 'update it from the Now card', 'green')
-  }
-  if (UPDATE && UPDATE !== installed && OPT.autoUpdate) await applyUpdate($)
+  const prev = UPDATE
+  UPDATE = next
+  await settleUpdate(next, prev, installed, OPT.autoUpdate, {
+    write: () => updateLive($, l => ({ ...l, update: UPDATE, updating })),
+    // offered: said once per version in green (with her speech on); the Now card's line stays
+    offer: v => say($, `Hexa ${v} is out`, 'a press updates it', 'green'),
+    install: () => applyUpdate($),
+  }, failed)
 }
 
 // /reload-plugins into the prompt box, after any draft, for the person's Enter; a toast says so.
@@ -85,6 +90,7 @@ export async function applyUpdate($: any) {
     const ran = await run($, ['claude', 'plugin', 'update', `${at.plugin}@${at.marketplace}`], 180_000, { CLAUDE_CONFIG_DIR: at.config })
     if (ran.exitCode !== 0) {
       const why = firstLine(ran.stderr || ran.stdout).slice(0, 140)
+      failed = UPDATE
       await step(`failed: ${why}`)
       toast(`Hexa update failed: ${why}`)
       return

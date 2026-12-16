@@ -30,7 +30,7 @@ export function settingsCard(cx: Cx) {
     'set-band': 'One line above the prompt with what needs a glance: a risky call, a waiting session, a failed pipeline, helpers at work, a limit near.',
     'set-button': 'A ⬡ Hexa button above the prompt while the pane is closed.',
     'set-channel': 'Stable gets releases only; Dev gets every build to try. A switch installs the other channel, carries your settings over, then asks for /reload-plugins.',
-    'set-layout': 'The pane\'s tabs and cards. Custom is your own (ask in the chat: "move Jira to More"; or edit ~/.hexa/config/layout.json); Default shows the default and keeps your own for later. Reset writes the default over your own. /hexa layout shows it.',
+    'set-layout': 'The pane\'s tabs and cards. Custom is your own (ask in the chat, naming Hexa: \"in Hexa, move the Jira card to More\"; or edit ~/.hexa/config/layout.json); Default shows the default and keeps your own for later. Reset writes the default over your own. /hexa layout shows it.',
     'set-titles': 'In meetings: titles read "Meeting" while a meeting runs, so a shared screen shows none. On: at all times. Off: titles always show.',
     'set-update': 'Put a new version in by itself as soon as the marketplace has one (checked every 30 minutes). Off: the Now card offers it in green, one press.',
     'set-speech': 'Her speech clouds: prod commands, a question waiting for you, a new version. Needs Anime extras.',

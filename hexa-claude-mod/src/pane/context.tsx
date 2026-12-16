@@ -2,7 +2,8 @@ import type { MrJob } from '../../types'
 import { workItems } from '../shared/view'
 import { ACTIVE } from '../shared/constants'
 import { updateFold, updateTab } from '../engine/state'
-import { askClaude, askClose, resetLayout, copyText, greet, openAgent, openSession, openUrl, reloadMod, toast } from './actions'
+import { askClaude, askClose, resetLayout, copyText, greet, openAgent, openSession, openUrl, reloadMod, toast, tourPress, tourStop } from './actions'
+import { doneWhatsNew } from '../world/tour/tour'
 import { refreshNow } from '../session/session'
 import { applyUpdate } from '../config/update'
 import { switchChannel } from '../config/channel'
@@ -83,6 +84,11 @@ export async function paneContext($: any, e: any, read?: World) {
     copy: (text: string) => (press: any) => (demo ? toast($, `In a real session this copies ${text}.`) : copyText($, text, press?.surface)),
     ask: (key: string, title: string, text: string) => (press: any) =>
       demo ? toast($, `In a real session this puts a prompt for "${title}" into the prompt box.`) : askClaude($, key, title, text, press?.surface),
+    // Tour and What's new: the prompt copied for a new session (world/tour/tour.ts); `done` closes What's new.
+    tour: (what: 'tour' | 'changes') => (press: any) => (demo ? toast($, 'In a real session this copies a tour for a new session.') : tourPress($, what, press?.surface)),
+    whatsNewDone: () => (demo ? toast($, 'Demo: nothing is changed') : doneWhatsNew($)),
+    // The tour's Stop (shown only while the tour shows a screen, so never in the demo).
+    tourStop: () => tourStop($),
   }
   // On the terminal a link is a press that opens it: a terminal that draws no hyperlinks printed the address after it.
   const TermLink = (p: any) => (
@@ -91,7 +97,8 @@ export async function paneContext($: any, e: any, read?: World) {
     </Button>
   )
   const Link = term ? TermLink : RawLink
-  const ui = paneUi(resolved, { defaults, isOpen, flip }, term, world.settings.nerdFont, overlays)
+  // what the tour highlights on its screen: a row by its key (a card's border is set where the card is drawn)
+  const ui = paneUi(resolved, { defaults, isOpen, flip }, term, world.settings.nerdFont, overlays, world.demo?.tour ? world.demo.mark ?? '' : '')
   const { Row, Col, StatusCircle, T } = ui
   // An ⓘ tip. With overlays its card lies over the rows above on hover (each card draws it); without them (VS Code)
   // the ⓘ is a press and the open tip is a block in the flow under its row (`TipFlow`), the pane's own colours.

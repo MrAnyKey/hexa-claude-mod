@@ -143,7 +143,7 @@ not on shows the counts and dots of its cards, so a card moved to another tab ta
 
 Changing it:
 - by hand, in the file;
-- from the chat: "move Jira to More", "put Usage first". Claude changes it through Hexa's deferred `layout` tool;
+- from the chat, naming Hexa so Claude knows it is the pane: "in Hexa, move the Jira card to More", "put Hexa's Usage first". Claude changes it through Hexa's deferred `layout` tool;
 - `/hexa layout` shows it, `/hexa layout reset` writes the default;
 - Settings → Layout: Default, or over your own Default | Custom (per account; Default keeps your own in its file, and
   saving a layout turns Custom on); Reset writes the default over your own on a second press.

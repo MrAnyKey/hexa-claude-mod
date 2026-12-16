@@ -1,11 +1,13 @@
 import { WAKE_S, avatarName, markEntrance } from '../ui/avatar'
-import { readLive, updateLive, updateMood, updateSpeak } from '../engine/state'
+import { readFocus, readLive, updateLive, updateMood, updateSpeak } from '../engine/state'
 import { DEFAULT_LAYOUT, isDefault, readLayout, writeLayout } from '../config/layout'
 import { OPT } from '../shared/opts'
 import { traceLine } from './memo'
 import { run } from '../engine/io'
 import { isWebAddress, isWindows, openArgs } from '../shared/urls'
 import { askReload } from '../config/update'
+import { languagesFor, startPrompt } from '../shared/tour-prompts'
+import { doneWhatsNew, endTour } from '../world/tour/tour'
 
 // What a press in the pane does, where it needs `$`: function declarations the render's own closures call (cx.act in
 // pane/context.tsx), so no card is handed `$` and the cards can sit in one table (pane/cards.tsx).
@@ -138,3 +140,41 @@ export async function askClose($: any) {
   endAsk($, l => (l.closeAskAt === at ? { ...l, closeAskAt: 0 } : l))
 }
 
+
+// Tour and What's new run in a new session, so the work here keeps its context. On the desktop the press opens one
+// with the prompt in its box (the app's link claude://code/new?q=…&folder=…; the person sends it); elsewhere, or if the
+// app does not open, the prompt goes onto the clipboard to paste into one. What's new, once pressed, leaves the Now
+// card.
+export const newSessionUrl = (text: string, folder: string) => `claude://code/new?q=${encodeURIComponent(text)}${folder ? `&folder=${encodeURIComponent(folder)}` : ''}`
+export async function tourPress($: any, what: 'tour' | 'changes', surface?: string) {
+  const live = await readLive($)
+  const to = live.version
+  // the languages offered first: the one the person's last prompt here is in
+  const langs = languagesFor((await readFocus($).catch(() => null))?.prompt ?? '')
+  const text = startPrompt(what, to, langs)
+  const name = what === 'tour' ? 'The tour' : `What's new in ${to}`
+  let opened = false
+  if (surface === 'desktop') {
+    const url = newSessionUrl(text, String((await Promise.resolve().then(() => $.session.cwd()).catch(() => '')) || ''))
+    const win = /^[A-Za-z]:[\\/]/.test(String($.plugin.root ?? ''))
+    for (const argv of win ? [['rundll32', 'url.dll,FileProtocolHandler', url]] : [['open', url], ['xdg-open', url]]) {
+      const r = await run($, argv, 10_000).catch(() => ({ exitCode: -1 }))
+      traceLine(`tour ${what} · ${argv[0]} · ${r.exitCode}`)
+      if (r.exitCode === 0) { opened = true; break }
+    }
+  }
+  // on the clipboard as well: an opener can answer 0 with no app behind the link (Windows' rundll32 does)
+  const c = await $.ui.copy({ text, surface }).catch(() => null)
+  traceLine(`tour ${what} · copy ${JSON.stringify(c)}`)
+  if (opened) toast($, `${name} opens in a new session: press Enter there to start.${c?.isCopied ? ' It is on the clipboard too.' : ''}`)
+  else if (c?.isCopied) toast($, `${name} is copied: open a new session and paste it.`)
+  else return toast($, 'Could not hand the prompt over.')
+  if (what === 'changes') await doneWhatsNew($)
+}
+
+// The tour's Stop in the Now card: the pane shows the session again at once; Claude's own question in the chat ends its
+// side (Next and Back are that question's buttons).
+export async function tourStop($: any) {
+  await endTour($)
+  toast($, 'The pane shows this session again. Pick Stop in the chat to end the tour there too.')
+}

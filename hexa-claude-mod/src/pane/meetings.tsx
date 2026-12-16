@@ -38,7 +38,7 @@ export function meetingsCard(cx: Cx) {
         `m-${i}-r`,
         8,
         (m.state === 'upcoming' || m.state === 'live' || m.state === 'touched') && m.join ? (
-          <Link key={`m-${i}-j`} href={m.join} label="Join" />
+          cx.term ? <Link key={`m-${i}-j`} href={m.join} label="Join" /> : <Link key={`m-${i}-j`} href={m.join} label="Join"><Text size="footnote">Join</Text></Link>
         ) : (
           <Text key={`m-${i}-s`} size="footnote" color="subtle">{m.state === 'ended' ? 'ended' : m.state === 'allday' ? 'all day' : ''}</Text>
         ),

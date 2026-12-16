@@ -19,7 +19,8 @@ import { intake, noteCall, promptByPerson, registerTrack, trackOp } from './sess
 import { TRACK, UNTRACK } from './shared/calls'
 import { menuHook } from './ui/menu'
 import { paneContext } from './pane/context'
-import { forDesktop, forTerminal } from './pane/ui'
+import { LOOK, forDesktop, forTerminal } from './pane/ui'
+import { TOUR_TOOL, noteTourTree, registerTourTool, tourOp } from './world/tour/tour'
 import { notePress, unfocus } from './pane/unfocus'
 import { statesKept, themed } from './pane/theme'
 import { paneThemeOf, pollThemes, readThemes, themesDir, themesReport } from './config/themes'
@@ -177,6 +178,8 @@ export const register: Register = (on, options) => {
     if (RUNNING && !child) await registerTrack($).catch(() => {})
     // The layout tool, deferred: found by the agent when the person asks to move cards or tabs.
     if (RUNNING && !child) await registerLayoutTool($).catch(() => {})
+    // The tour tool, deferred: found when the person asks for a tour of Hexa or what changed (the tour's prompts name it).
+    if (RUNNING && !child) await registerTourTool($).catch(() => {})
     if (RUNNING) await startPane($)
     return next(e)
   })
@@ -261,6 +264,8 @@ export const register: Register = (on, options) => {
     if (/^Hexa's layout saved/.test(result)) await setOpt($, 'layoutChoice', 'custom')
     return { result }
   })
+  // The tour: the pane on one of its screens, read back for Claude (world/tour/tour.ts).
+  on('tool.call', { tool: TOUR_TOOL }, async ($, e) => ({ result: await tourOp($, e).catch((x: any) => `The tour could not do that: ${String(x?.message ?? x)}`) }))
   on('tool.call', { tool: UNTRACK }, async ($, e) => ({ result: await trackOp($, 'untrack', e).catch(() => 'Could not unpin it.') }))
 
   on('tool.call', async ($, e, next) => {
@@ -355,12 +360,31 @@ export const register: Register = (on, options) => {
     const cx = await paneContext($, e, world)
     const { blocks, Card, Row, Flex, Text, Box } = cx
     // The Now card on top of every tab; the tab's cards under the strip (pane/tabs.tsx).
+    // The tour's mark on a card (world/tour/tour.ts): its border in the accent, by the card's layout id.
+    const mark = cx.demo?.tour ? cx.demo.mark ?? '' : ''
+    const marked = (from: number) => {
+      // a card's box, or the first one inside its wrapper (the Now card sits in one, beside her cloud)
+      const color = cx.term ? LOOK.mark.termBorder : LOOK.mark.border
+      const ring = (n: any): any => {
+        if (!n || typeof n !== 'object') return n
+        if (n.props?.borderStyle) return { ...n, props: { ...n.props, borderColor: color } }
+        const first = (k: any): any => (Array.isArray(k) ? [first(k[0]), ...k.slice(1)] : ring(k))
+        if (n.children != null) return { ...n, children: first(n.children) }
+        return n.props?.children != null ? { ...n, props: { ...n.props, children: first(n.props.children) } } : n
+      }
+      for (let i = from; i < blocks.length; i++) blocks[i] = blocks[i]!.map(ring)
+    }
     await nowCard(cx)
+    if (mark === 'now') marked(0)
     const nowBlocks = blocks.length
     const tab = activeTab(cx, await readTab($))
     // The tab's cards, in the order the person's layout gives them, then extensions' cards it does not place; each
     // draws from `cx` alone (pane/cards.tsx).
-    for (const id of tabCards(cx.layout, tab)) await cardSpec(id)?.draw(cx)
+    for (const id of tabCards(cx.layout, tab)) {
+      const from = blocks.length
+      await cardSpec(id)?.draw(cx)
+      if (id === mark) marked(from)
+    }
     if (blocks.length === nowBlocks && (!cx.demo || cx.demo.hint))
       blocks.push([Card('c-empty', [Row('e-1', [Flex('e-1-f', <Text key="e-1-t" size="footnote" color="subtle">{'MRs, pipelines, Jira tickets, Slack threads and links show up here once this session mentions or opens them.'}</Text>)], { hover: false })])])
     // ---------- assemble: one row between blocks, the tabs between the Now card and the rest
@@ -394,6 +418,8 @@ export const register: Register = (on, options) => {
     // a role the theme names keeps its colour and the rest take the light theme's readable ones
     const theme = paneThemeOf(cx.world.themes, cx.world.settings.paneTheme)
     const shown = turn && turn !== 'full' ? stripTree(tree, turn) : cx.term ? themed(forTerminal(tree), theme, { keepStates: statesKept(true) }) : unfocus(forDesktop(themed(tree, theme)))
+    // what the tour's screen holds, read back for Claude's show (world/tour/tour.ts)
+    if (cx.demo?.tour) noteTourTree(shown, tab)
     let diff = { nodes: 0, changed: '?' }
     try {
       if (debugging()) diff = treeDiff(shown)
