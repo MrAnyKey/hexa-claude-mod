@@ -34,3 +34,13 @@ export function reportUrl(kind: ReportKind, facts: ReportFacts): string {
   for (const k of ['hexa', 'os', 'cc', 'surface'] as const) if (facts[k]) q.set(k, Array.from(facts[k]).slice(0, 80).join(''))
   return `${LANDING}/?${q.toString()}#feedback`
 }
+
+// Where a version's release notes are: a release (X.Y.Z, on either channel: a stable release goes to the dev channel
+// too) on the landing's page of its own; a dev build (X.Y.Z-dev.N), not released yet, on its GitHub release, whose body
+// carries what is not released yet.
+export const PUBLIC_REPO = 'https://github.com/MrAnyKey/hexa-claude-mod'
+export function notesUrl(version: string): string {
+  const v = version.replace(/^v/, '')
+  if (!/^\d+\.\d+\.\d+/.test(v)) return `${LANDING}/releases`
+  return v.includes('-') ? `${PUBLIC_REPO}/releases/tag/v${v}` : `${LANDING}/releases/${v}`
+}

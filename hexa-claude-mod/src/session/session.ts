@@ -1,4 +1,4 @@
-import { noteVersion } from '../world/tour/tour'
+import { noteVersion } from '../config/whats-new'
 import type { SpFocus, SpStep } from '../../types'
 import { showPet } from '../ui/avatar'
 import { cacheGet, cachePrune } from '../account/cache'
@@ -80,7 +80,7 @@ export async function startPane($: any) {
   const was = await readLive($)
   const reopen = !was.version || was.paneOpen
   await loadVersion($)
-  // A newer version than this account last ran: What's new in the Now card (world/tour/tour.ts).
+  // A newer version than this account last ran: What's new in the Now card (config/whats-new.ts).
   noteVersion($).catch(() => {})
   // For a report's form: in the background, the pane draws without it.
   loadSystem($).catch(() => {})

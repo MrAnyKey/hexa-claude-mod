@@ -225,7 +225,7 @@ export type SpLive = {
   // The OS and Claude Code's version, read once a load, for a report's form (shared/report.ts).
   system?: { os: string; cc: string }
   // A load into a newer version than this account last ran: the Now card offers What's new in `to` for
-  // a day after `at` (world/tour/tour.ts).
+  // a day after `at` (config/whats-new.ts).
   whatsNew?: { from: string; to: string; at: number }
 }
 export type SpKid = { id: string; title: string; local?: string; state: 'working' | 'waiting' | 'idle'; tool?: string; kind?: string; toolAt?: number; report?: string; at?: number; usage?: SpTokens; subsUsd?: number; plan?: { done: number; total: number }; prompt?: number }

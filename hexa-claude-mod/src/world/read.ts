@@ -12,14 +12,13 @@ import { OPT } from '../shared/opts'
 import { readRisks } from '../warn/risk'
 import { readSubs } from '../work/subagents'
 import { demoScene } from './demo'
-import { tourScene } from './tour/tour'
 import { foldersOf, parentsOf, readDrive } from '../ext/core/docs/folders'
 import { readCalendar, readHeldEvents } from '../ext/core/meet/calendar'
 import type { Calendar } from '../ext/core/meet/calendar'
 import type { DemoScene } from './demo'
 
 // The World: everything the pane and the band draw from, read once per render. It is the session's own, or, while
-// /hexa demo runs, the scenario's made-up one (demoWorld), and so while the tour shows a screen (world/tour/tour.ts): the cards never ask which, so nothing of the session can
+// /hexa demo runs, the scenario's made-up one (demoWorld): the cards never ask which, so nothing of the session can
 // show in a recording, and a new piece of state is wired here once.
 
 export type Settings = { showAvatar: boolean; avatarSpeech: boolean; progressBand: boolean; paneButton: boolean; autoUpdate: boolean; nerdFont: boolean; cliAvatar: string; paneTheme: string; avatarArt: string; hideMeetingTitles: string; layoutChoice: string }
@@ -89,7 +88,7 @@ export async function readWorld($: any): Promise<World> {
     targets, snaps, links, folders: foldersOf(links, drv), parents: parentsOf(links, drv), calendar: cal, tickets, ticketOrder, access, aws, used, cost, plan, made, focus, commit, creative, agents, kids, risks, tokens, subs,
     layout: activeLayout(layout), layoutOwn: hasOwn(layout), themes, avatars, live, items, folds, mood, speak, recaps, update: live.update, updating: !!live.updating, updateStep: live.updateStep ?? '', channel: live.channel ?? '', settings: { ...OPT }, demo: null,
   }
-  const scene = tourScene() ?? demoScene()
+  const scene = demoScene()
   return scene ? demoWorld(scene, own) : own
 }
 

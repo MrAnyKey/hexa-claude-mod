@@ -42,9 +42,6 @@ export const LOOK = {
   // (transparent is ignored by the app's button, and the pane's own colour showed a dark chip on a light theme: an
   // all but clear grey hides it on both)
   noChip: { backgroundColor: 'rgba(127,127,127,0.01)' },
-  // What the tour highlights (world/tour/tour.ts): a card's border and a row's tint in Claude's orange, see-through so it
-  // reads on either theme; the terminal takes the border's colour by its role (claude).
-  mark: { border: '#d97757', row: 'rgba(217,119,87,0.16)', termBorder: 'claude' },
 } as const
 
 // The Box props every card uses, by role: spread them (`<Box key={k} {...BOX.grow}>`) so the same role is the same
@@ -142,7 +139,7 @@ export const plain = (t: string) => t.replace(/[`*_]+/g, '').replace(/^#+\s*/, '
 const cardId = (key: string) => `card-${key.replace(/^[hc]-/, '')}`
 
 // `overlays`: false where the surface draws no position, hover or see-through fill (VS Code's webview).
-export function paneUi(resolved: any, fold: Folds, term = false, nerd = false, overlays = true, mark = '') {
+export function paneUi(resolved: any, fold: Folds, term = false, nerd = false, overlays = true) {
   const { Box, Text, Button } = resolved
   // The terminal draws no pictures (its table hands out a fragment for Svg): its marks are coloured glyphs, and a mark
   // it cannot draw leaves no blank column.
@@ -231,11 +228,9 @@ export function paneUi(resolved: any, fold: Folds, term = false, nerd = false, o
       paddingY={0}
       paddingTop={opts.under ? 0 : LOOK.air}
       paddingBottom={/^cpf-/.test(key) ? 'sm' : opts.more ? 0 : LOOK.air}
-      backgroundColor={key === mark ? LOOK.mark.row : opts.group ? LOOK.group : undefined}
+      backgroundColor={opts.group ? LOOK.group : undefined}
       hover={opts.group ? undefined : opts.scope ? { scope: opts.scope, backgroundColor: LOOK.hover } : opts.hover === false ? undefined : { backgroundColor: LOOK.hover }}
     >
-      {/* the tour's mark on the terminal, which draws no fill: a ▸ in the accent before the row */}
-      {term && key === mark ? <Text key={`${key}-mk`} color="claude">▸</Text> : null}
       {cells}
     </Box>
   )

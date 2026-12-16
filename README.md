@@ -77,10 +77,10 @@ are the default ones.
   it too: a green "now" pill on the running one and an outlined grey "next" pill on the one after, to know where to go (while the layout holds the Meetings card).
 - **AWS and kube** — the AWS profile and role, or the kube context and namespace, the session uses now.
 - **Warning pill** — DANGER, CAUTION or PROD by the title ([Prod and risky actions](#prod-and-risky-actions)).
+- **What's new** — after a reload into a newer version, for a day: "Now on Hexa X · what's new" opens its release notes
+  (× closes it).
 - **Updates** — a newer Hexa on its marketplace (checked every 30 minutes): "Hexa X is out · update", one press puts it in,
   then "Hexa X installed · reload". With Update automatically on it goes in by itself, nothing offered.
-- **What's new** — after a reload into a newer version, for a day: "Now on Hexa X · what's new" (and her "Hexa X is
-  here") opens a walk through what this version changed, in a new session (× closes it).
 
 ### The cards
 
@@ -122,10 +122,8 @@ are the default ones.
 - **Links** (More) — every other page the session opened, each with its service's mark and a short name.
 - **Status** (More) — the connectors and CLI logins in use, by the session or by Hexa reading a card through them
   (Atlassian, GitLab, Slack, Datadog, AWS, `glab`, `gh`, your calendar); while one is down the card opens by itself (unless you closed it), with "why ›" to ask Claude why.
-- **Hexa** (More, last) — Take the tour, What's new: a new session opens with the prompt (on the desktop; elsewhere
-  it is copied), where Claude, as Hexa, asks your language and walks you through the pane one part at a time, putting
-  it on each and highlighting it; the language and each step (Next, Back, Stop) are buttons in the chat, the Now card says "Tour N of M"; then Report a bug, Request a feature:
-  the site's form, opened with your Hexa version, OS, Claude Code version and pane filled in.
+- **Hexa** (More, last) — What's new (this version's release notes), Report a bug, Request a feature: the site's form,
+  opened with your Hexa version, OS, Claude Code version and pane filled in.
 - **Settings** (More) — every switch below, per account: the pane, Anime extras and her speech, the progress band, the
   Hexa button, the channel (Stable or Dev), Update automatically, the layout, Hide meeting titles, the pane theme,
   avatar art, and in a terminal Nerd Font icons and the avatar's size.
@@ -222,8 +220,6 @@ Hexa warns, it never blocks.
 
 - **`mcp__hexa__layout`** — Claude changes the tabs and their cards when you ask in the chat; it writes your layout
   file. Deferred: found when needed.
-- **`mcp__hexa__tour`** — the tour: Claude lists the tour's screens or a release's changes, puts the pane on one with a
-  part highlighted, and brings the session back. Made-up data only. Deferred: found when needed.
 - **`mcp__hexa__track`, `mcp__hexa__untrack`** — Claude pins to the pane, or unpins, a request, a ticket or a page the
   session's work depends on.
 
