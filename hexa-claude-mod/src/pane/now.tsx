@@ -337,7 +337,8 @@ export function nowCard(cx: Cx) {
       ], { hover: false }),
     )
   // After a reload into a newer version, for a day (config/whats-new.ts): a link to its release notes; × closes it.
-  const wn = line || dw ? undefined : cx.live.whatsNew
+  // in the demo, a scenario's own line or none: the session's never shows in a recording
+  const wn = line ? undefined : dw ? dw.whatsNew : cx.live.whatsNew
   if (wn)
     nowRows.push(
       Row('now-whats', [

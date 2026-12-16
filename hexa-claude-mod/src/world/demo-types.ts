@@ -7,7 +7,7 @@ import type { World } from './read'
 // extensions' data and the switches only where a scenario shows them, and `open`: the folds it opens over the person's.
 export type DemoWorld = Pick<World, 'focus' | 'plan' | 'made' | 'targets' | 'snaps' | 'commit' | 'links' | 'tickets' | 'ticketOrder' | 'access' | 'aws' | 'used' | 'mood' | 'speak' | 'update' | 'updating' | 'updateStep' | 'channel'>
   & Partial<Pick<World, 'risks' | 'tokens' | 'items' | 'settings' | 'folders' | 'parents' | 'calendar' | 'layout'>>
-  & { cost: SpCost; open: Record<string, boolean> }
+  & { cost: SpCost; open: Record<string, boolean>; whatsNew?: { from: string; to: string; at: number } }
 
 // `hint`: the pane as a session that touched nothing shows it.
 // `card`: the card the scenario is about; `tab`, the tab holding it in the layout drawn (world/read.ts, the first when
