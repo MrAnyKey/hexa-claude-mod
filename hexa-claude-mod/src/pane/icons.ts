@@ -1,6 +1,6 @@
 import type { MrJob } from '../../types'
 import { ACTIVE } from '../shared/constants'
-import { esc, spinBegin } from '../ui/draw'
+import { esc } from '../ui/draw'
 
 // The pane's small marks as SVG text: pills, dots, status circles, issue-type and link-kind icons. Pure strings;
 // ui.tsx draws them with the surface's Svg element.
@@ -84,7 +84,7 @@ export function statusCircleSrc(st: string): string {
   const c = CIRC[st] ?? CIRC.none!
   const line = (d: string) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
   const ring = st === 'running'
-    ? `<circle cx="8" cy="8" r="6.75" fill="none" stroke="${c}" stroke-opacity="0.3" stroke-width="1.5"/><path d="M8 1.25A6.75 6.75 0 1 1 1.25 8" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 8 8" to="360 8 8" dur="1.4s" begin="${spinBegin(1400)}" repeatCount="indefinite"/></path>`
+    ? `<circle cx="8" cy="8" r="6.75" fill="none" stroke="${c}" stroke-opacity="0.3" stroke-width="1.5"/><path d="M8 1.25A6.75 6.75 0 1 1 1.25 8" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 8 8" to="360 8 8" dur="1.4s" repeatCount="indefinite"/></path>`
     : `<circle cx="8" cy="8" r="6.75" fill="none" stroke="${c}" stroke-width="1.5"${st === 'created' || st === 'none' ? ' stroke-dasharray="2.2 2"' : ''}/>`
   const g: Record<string, string> = {
     success: line('M5 8.2l2 2 4-4.4'),
@@ -98,4 +98,14 @@ export function statusCircleSrc(st: string): string {
     canceled: line('M5.2 10.8l5.6-5.6'),
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">${ring}${g[st] ?? ''}</svg>`
+}
+
+// The Now card's meeting roles: one width (the 5-cell column, 37 px) so both times start on one line, in colours that
+// read on a light and a dark pane alike (a picture cannot know the theme): "now" solid green with white text (4.2:1),
+// "next" outlined in one grey with its text (4.5:1 on white, 3.7:1 on the dark pane).
+export function rolePillSrc(role: 'now' | 'next'): string {
+  const font = `text-anchor="middle" font-size="12" font-weight="500" font-family="'Segoe UI',-apple-system,system-ui,sans-serif"`
+  return role === 'now'
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="37" height="16" viewBox="0 0 37 16"><rect width="37" height="16" rx="4" fill="#3f8a4d"/><text x="18.5" y="12" ${font} fill="#ffffff">now</text></svg>`
+    : `<svg xmlns="http://www.w3.org/2000/svg" width="37" height="16" viewBox="0 0 37 16"><rect x="0.5" y="0.5" width="36" height="15" rx="4" fill="none" stroke="#777777"/><text x="18.5" y="12" ${font} fill="#777777">next</text></svg>`
 }

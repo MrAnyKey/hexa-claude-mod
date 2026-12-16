@@ -4,7 +4,8 @@ import { channelMarket, channelOf, channelSource, installOf } from '../shared/in
 import type { Channel } from '../shared/install'
 import { hexaHome } from './layout'
 import { askReload } from './update'
-import { BASE, loadOpts, setOpt } from '../account/settings'
+import { BASE, ORG, loadOpts, setOpt } from '../account/settings'
+import type { Opts } from '../account/settings'
 import { traceLine } from '../pane/memo'
 
 // Switching the release channel from Settings. The other channel's copy is a plugin of
@@ -52,8 +53,9 @@ ${r.stdout}`)) throw new Error(`${what}: ${firstLine(r.stderr || r.stdout).slice
     const installed = JSON.parse(String(await $.fs.read(`${at.config}/plugins/installed_plugins.json`).catch(() => '{}')))
     if (!(installed?.plugins ?? installed)?.[id]) await claude('installing', ['install', id])
     // This copy's settings for the other one to take at its start (its own store is empty).
-    const store: Record<string, unknown> = {}
-    for (const k of await $.store.keys().catch(() => [] as string[])) if (/^(settings:|debug$)/.test(k)) store[k] = await $.store.get(k)
+    const kept: Record<string, unknown> = {}
+    for (const k of await $.store.keys().catch(() => [] as string[])) if (/^(settings:|debug$)/.test(k)) kept[k] = await $.store.get(k)
+    const store = handoffStore(kept, BASE, ORG)
     await $.fs.write(await handoffPath($), JSON.stringify({ from, to: id, at: Date.now(), pane: BASE.sessionPane, store }))
     await claude('enabling', ['enable', id])
     // Said before this copy is disabled: the engine may set this module aside once its own plugin is off. A desktop
@@ -85,4 +87,14 @@ export async function takeHandoff($: any) {
   for (const [k, v] of Object.entries(h.store ?? {})) await $.store.set(k, v).catch(() => {})
   await loadOpts($)
   if (h.pane && !BASE.sessionPane) await setOpt($, 'sessionPane', true)
+}
+
+// What the other copy takes: this copy's store, with the shared options (userConfig: /config, the plugin's options
+// dialog) under each account's own. Those options belong to this copy alone; the other starts with its own, all off,
+// so without them a switch lost every setting made there.
+export function handoffStore(kept: Record<string, unknown>, base: Opts, org: string): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...kept }
+  const mine = `settings:account:${org || 'default'}`
+  for (const k of new Set([...Object.keys(kept).filter(k => k.startsWith('settings:account:')), mine])) out[k] = { ...base, ...((kept[k] as object) ?? {}) }
+  return out
 }

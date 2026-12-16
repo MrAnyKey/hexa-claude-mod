@@ -1,6 +1,6 @@
 import type { SpFrom } from '../../types'
 import { TRACK, UNTRACK, bareRequestNumbers, callSays, requestsAnswered } from './calls'
-import { isService } from '../ext'
+import { isService, mcpNotes } from '../ext'
 import type { From } from './calls'
 import { jsonOf } from './text'
 
@@ -10,8 +10,9 @@ import { jsonOf } from './text'
 export const NL = String.fromCharCode(10)
 
 // What one line says, by the same rules as live: the person's prompts whole, tool calls and results filtered.
-export type Said = { text: string; person: boolean; from?: From; track?: { op: 'track' | 'untrack'; input: any } }
-type Seen = { serviceCalls: Set<string>; bare: Map<string, string[]> }
+// `call`: an MCP call whose answer an extension reads (a document's title), with that answer.
+export type Said = { text: string; person: boolean; from?: From; track?: { op: 'track' | 'untrack'; input: any }; call?: { tool: string; input: any; result: any; error: boolean; at?: number } }
+type Seen = { serviceCalls: Set<string>; bare: Map<string, string[]>; noted: Map<string, { tool: string; input: any }> }
 // Only these lines can hold anything the pane keeps; every other line is passed over unparsed.
 const CANDIDATE = /https?:\/\/|"tool_use"|\b[A-Z][A-Z0-9]{1,9}-\d{2,6}\b/
 const isPerson = (t: unknown): t is string => typeof t === 'string' && !!t.trim() && !/^\s*[</]/.test(t)
@@ -21,8 +22,11 @@ export function byPerson(m: any): boolean {
   return m?.origin?.kind === 'human' && !m.isSidechain && !m.isMeta && !m.isCompactSummary && !m.isVisibleInTranscriptOnly
 }
 
+// The answer to a call waiting for it (it may name no link at all).
+const answers = (line: string, seen: Seen) => seen.noted.size > 0 && line.includes('"tool_result"') && [...seen.noted.keys()].some(id => line.includes(id))
+
 function lineTexts(line: string, seen: Seen): Said[] {
-  if (!CANDIDATE.test(line)) return []
+  if (!CANDIDATE.test(line) && !answers(line, seen)) return []
   const m = jsonOf(line)
   // Notes the app writes as the person's (a compacted conversation's summary) are not what they said.
   if (m?.isMeta || m?.isCompactSummary || m?.isVisibleInTranscriptOnly) return []
@@ -36,6 +40,12 @@ function lineTexts(line: string, seen: Seen): Said[] {
     if (person && isPerson(c)) out.push({ text: c, person, from: 'person' })
     else if (Array.isArray(c))
       for (const b of c) {
+        if (b?.type === 'tool_result' && seen.noted.has(b.tool_use_id)) {
+          const c = seen.noted.get(b.tool_use_id)!
+          seen.noted.delete(b.tool_use_id)
+          const at = Date.parse(m.timestamp)
+          out.push({ text: '', person: false, call: { ...c, result: b.content ?? '', error: !!b.is_error, ...(at ? { at } : {}) } })
+        }
         if (person && b?.type === 'text' && isPerson(b.text)) out.push({ text: b.text, person, from: 'person' })
         // A tool's answer counts only from a service (Slack, Confluence, Datadog).
         else if (b?.type === 'tool_result' && seen.serviceCalls.has(b.tool_use_id)) out.push({ text: JSON.stringify(b.content ?? ''), person: false, from: 'service' })
@@ -52,6 +62,7 @@ function lineTexts(line: string, seen: Seen): Said[] {
       if (b?.type !== 'tool_use') continue
       const name = String(b.name)
       if (isService(name)) seen.serviceCalls.add(b.id)
+      if (mcpNotes(name, b.input ?? {})) seen.noted.set(b.id, { tool: name, input: b.input ?? {} })
       const bare = bareRequestNumbers(name, b.input ?? {})
       if (bare.length) seen.bare.set(b.id, bare)
       if (name === TRACK || name === UNTRACK) out.push({ text: '', person: false, track: { op: name === TRACK ? 'track' : 'untrack', input: b.input ?? {} } })
@@ -68,7 +79,7 @@ function lineTexts(line: string, seen: Seen): Said[] {
 const READ_BYTES = 4 * 1024 * 1024
 const MAX_LINE = 2 * 1024 * 1024
 export async function scanTranscript(size: number, readAt: (at: number, length: number) => Promise<Uint8Array>, each: (t: Said) => unknown, from = 0, whole?: (text: string) => unknown): Promise<number> {
-  const seen: Seen = { serviceCalls: new Set(), bare: new Map() }
+  const seen: Seen = { serviceCalls: new Set(), bare: new Map(), noted: new Map() }
   const dec = new TextDecoder()
   const enc = new TextEncoder()
   let carry = new Uint8Array(0)

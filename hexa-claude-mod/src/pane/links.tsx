@@ -2,14 +2,18 @@ import type { SpLink } from '../../types'
 import { ago, clip } from '../ui/draw'
 import type { Cx } from './context'
 import { FORGES } from '../ext/core/git/forges'
+import { isDocKind } from '../ext/core/docs/google'
 
 export function linksCard(cx: Cx) {
   const { Link, lnk, fit, S, Mark, Col, Cell, T, Age, Row, Folded, Card, Header, blocks } = cx
   const seen = new Set<string>()
-  const others = lnk.filter(l => l.kind !== 'Slack' && !seen.has(l.url.replace(/[#?].*$/, '').replace(/\/$/, '')) && !!seen.add(l.url.replace(/[#?].*$/, '').replace(/\/$/, '')))
+  // Slack threads and documents have cards of their own.
+  // A meeting is the Meetings card's when the layout holds that card.
+  const meetings = cx.layout.tabs.some(t => t.cards.includes('meetings'))
+  const others = lnk.filter(l => l.kind !== 'Slack' && !isDocKind(l.kind) && !(meetings && l.kind === 'Google Meet') && !seen.has(l.url.replace(/[#?].*$/, '').replace(/\/$/, '')) && !!seen.add(l.url.replace(/[#?].*$/, '').replace(/\/$/, '')))
   const LINK_GLYPH = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1" fill="none" stroke="#8a8a8a" stroke-width="1.5" stroke-linecap="round"/></svg>'
   const linkLabel = (l: SpLink) => {
-    if (['Confluence', 'Datadog', 'AWS', 'ArgoCD', 'Google'].includes(l.kind)) return `${l.kind} · ${l.label}`
+    if (['Confluence', 'Datadog', 'AWS', 'ArgoCD'].includes(l.kind)) return `${l.kind} · ${l.label}`
     // A link that cannot be read as a URL keeps its label (or is itself).
     try {
       const u = new URL(l.url)

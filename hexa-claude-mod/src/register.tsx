@@ -20,6 +20,7 @@ import { TRACK, UNTRACK } from './shared/calls'
 import { menuHook } from './ui/menu'
 import { paneContext } from './pane/context'
 import { forDesktop, forTerminal } from './pane/ui'
+import { notePress, unfocus } from './pane/unfocus'
 import { statesKept, themed } from './pane/theme'
 import { paneThemeOf, pollThemes, readThemes, themesDir, themesReport } from './config/themes'
 import { THEME_EXAMPLES, themeExampleText } from './config/theme-examples'
@@ -58,7 +59,7 @@ export const register: Register = (on, options) => {
     (BASE as any)[k] = k === 'cliAvatar' ? (CLI_AVATAR.includes(o[k]) ? o[k] : 'auto') : k === 'paneTheme' || k === 'avatarArt' ? (typeof o[k] === 'string' ? o[k] : '') : k === 'avatarSpeech' ? o[k] !== false : o[k] === true
   for (const k of Object.keys(OPT) as (keyof typeof OPT)[]) (OPT as any)[k] = BASE[k]
   // /hexa on|off works either way; with the pane off it is all the mod does.
-  const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout | themes [add dusk] | avatars | extensions [add bitbucket | sync]' + DEMO_HINT + ' | debug [on | off | bisect]' }
+  const PANE_CMD = { name: 'hexa', description: 'Turn the Hexa pane on or off for this account, or refresh it now', argumentHint: 'on | off | refresh | layout [reset] | themes [add dusk] | avatars | extensions [add bitbucket | sync]' + DEMO_HINT + ' | debug [on | off | bisect]' }
   on('command.run', { command: 'hexa' }, async ($, e) => {
     await loadOpts($)
     // Bare /hexa asks, the way the built-in pickers do.
@@ -67,8 +68,10 @@ export const register: Register = (on, options) => {
     const demo = await demoCommand($, arg, RUNNING)
     if (demo) return { text: demo }
     // The tabs and their cards: where the file is and what it holds; `reset` writes the default.
-    if (arg === 'layout' || arg === 'layout reset') {
-      await (arg === 'layout reset' ? writeLayout($, DEFAULT_LAYOUT) : pollLayout($))
+    const lp = /^layout(?:\s+(\S+))?$/.exec(arg)
+    if (lp) {
+      if (lp[1] && lp[1] !== 'reset') return { text: `No layout "${lp[1]}". The layout is the default or your own: edit the file or ask in the chat; /hexa layout reset goes back to the default.` }
+      await (lp[1] ? writeLayout($, DEFAULT_LAYOUT) : pollLayout($))
       return { text: layoutReport(await readLayout($)) }
     }
     // The pane themes: what ~/.hexa/themes holds and what was wrong in it; `add <name>` writes one of the examples
@@ -252,7 +255,12 @@ export const register: Register = (on, options) => {
 
   // The agent's own pin (`mcp__hexa__track`): answered here, no permission prompt, nothing else runs.
   on('tool.call', { tool: TRACK }, async ($, e) => ({ result: await trackOp($, 'track', e).catch(() => 'Could not pin it.') }))
-  on('tool.call', { tool: LAYOUT_TOOL }, async ($, e) => ({ result: await layoutOp($, e).catch((x: any) => `Could not save the layout: ${String(x?.message ?? x)}`) }))
+  // The agent arranged the pane: what it saved is drawn (Settings → Layout → Custom).
+  on('tool.call', { tool: LAYOUT_TOOL }, async ($, e) => {
+    const result = await layoutOp($, e).catch((x: any) => `Could not save the layout: ${String(x?.message ?? x)}`)
+    if (/^Hexa's layout saved/.test(result)) await setOpt($, 'layoutChoice', 'custom')
+    return { result }
+  })
   on('tool.call', { tool: UNTRACK }, async ($, e) => ({ result: await trackOp($, 'untrack', e).catch(() => 'Could not unpin it.') }))
 
   on('tool.call', async ($, e, next) => {
@@ -295,7 +303,7 @@ export const register: Register = (on, options) => {
       if (/^mcp__(blender|resolve)__/.test(e.tool) || isShell(e.tool)) noteCreative($, e.tool, call, (ran as any)?.result).catch(() => {})
     } catch {}
     // What the call says the session works on: the request a command opened, what it acts on, a service's threads.
-    noteCall($, e.tool, e, (ran as any)?.result)
+    await noteCall($, e.tool, e, (ran as any)?.result, !!(ran as any)?.isError)
     try {
       noteMcpUse($, e.tool).catch(() => {})
       if (isShell(e.tool)) {
@@ -324,9 +332,10 @@ export const register: Register = (on, options) => {
     return r
   })
 
-  // Observed only, for the trace: a press and where the focus goes.
+  // A press, for the trace; the button pressed is drawn under another key next (pane/unfocus.ts).
   on('ui.press', { component: 'Pane', requestId: PANE_NATIVE }, async ($, e, next) => {
     traceLine(`press ${e.element}`)
+    notePress(e.element)
     const r = await next(e)
     await flushTrace($)
     return r
@@ -384,7 +393,7 @@ export const register: Register = (on, options) => {
     // the picked pane theme over the finished tree: in the terminal over its keys; on the desktop before forDesktop, so
     // a role the theme names keeps its colour and the rest take the light theme's readable ones
     const theme = paneThemeOf(cx.world.themes, cx.world.settings.paneTheme)
-    const shown = turn && turn !== 'full' ? stripTree(tree, turn) : cx.term ? themed(forTerminal(tree), theme, { keepStates: statesKept(true) }) : forDesktop(themed(tree, theme))
+    const shown = turn && turn !== 'full' ? stripTree(tree, turn) : cx.term ? themed(forTerminal(tree), theme, { keepStates: statesKept(true) }) : unfocus(forDesktop(themed(tree, theme)))
     let diff = { nodes: 0, changed: '?' }
     try {
       if (debugging()) diff = treeDiff(shown)

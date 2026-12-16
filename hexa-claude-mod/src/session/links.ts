@@ -1,7 +1,7 @@
 import type { SpLink } from '../../types'
-import { enrichSlack } from '../ext/core/chats/slack/threads'
+import { enrichLink } from './enrich'
 import { MAX_LINKS, TICKET_URL_RE } from '../shared/constants'
-import { updateLinks } from '../engine/state'
+import { readLinks, updateLinks } from '../engine/state'
 import { isPrUrl } from '../ext/core/git/refs'
 import { classify } from '../shared/names'
 export { classify, mrTargets } from '../shared/names'
@@ -17,8 +17,14 @@ export async function addLinks($: any, urls: string[], src: boolean | 'person' |
   const now = Date.now()
   await updateLinks($, list => {
     const rest = list.filter(l => !fresh.includes(l.url))
-    const added: SpLink[] = fresh.map(url => ({ url, ...classify(url), at: now, ...(from ? { src: from } : {}) }))
+    // Named again: what was learnt of it since (a thread's first line, a document's title) stays.
+    const kept = (url: string) => {
+      const o = list.find(l => l.url === url)
+      return o ? { kind: o.kind, label: o.label, ...(o.sub ? { sub: o.sub } : {}), ...(o.edited ? { edited: o.edited } : {}) } : classify(url)
+    }
+    const added: SpLink[] = fresh.map(url => ({ url, ...kept(url), at: now, ...(from ? { src: from } : {}) }))
     return [...added, ...rest].slice(0, MAX_LINKS)
   })
-  for (const u of fresh) if (/slack\.com\/archives\//.test(u)) enrichSlack($, u).catch(() => {})
+  const stored = new Map((await readLinks($)).map(l => [l.url, l]))
+  for (const u of fresh) enrichLink($, stored.get(u) ?? { url: u, ...classify(u) })
 }

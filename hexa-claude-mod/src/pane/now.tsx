@@ -2,6 +2,7 @@ import { CELLS, CELL_SIZES, FACES, FIRST, OWN_ART, PIXELS, PIXELS_OK, INTRO_MS, 
 import type { SisterOf } from '../ui/avatar'
 import { SPEAK_MS } from '../shared/constants'
 import { LOGOS, V7_SPEECH, V7_SPIN, WIDE_VW, ago, clip, dur, esc, hm, wideSvg } from '../ui/draw'
+import { rolePillSrc } from './icons'
 import type { Cx } from './context'
 import { PROD_IDLE_MS, kubeLately, splitProfile } from '../warn/prod'
 import { money } from '../account/usage'
@@ -11,6 +12,8 @@ import { BOX, LOOK } from './ui'
 import { pictureWithBadge, withBadge } from './badge'
 import { tileReset } from '../shared/band'
 import { glyphOf } from './glyphs'
+import { afterMeeting, hhmm, hidesTitles, isAmber, meetingsOf, nextMeeting, titleOf } from '../ext/core/meet/meetings'
+import type { Meeting } from '../ext/core/meet/meetings'
 
 const FONT = "'Segoe UI',-apple-system,system-ui,sans-serif"
 
@@ -36,7 +39,7 @@ function entrance(petState: string, loadedAt: number): string {
 export function nowCard(cx: Cx) {
   // When her frames were loaded: this load's start, or when she was switched on (live, so it redraws).
   const loadedAt = Math.max(cx.live.petAt, LOADED_AT)
-  const { Box, Text, Button, Svg, acc, aws, u, c, pl, fc, prod, innerCols, defaults, isOpen, S, Pill, Mark, Col, Flex, T, Row, TitleToggle, Tile, Card, blocks } = cx
+  const { Box, Text, Button, Svg, Link, acc, aws, u, c, pl, fc, prod, innerCols, defaults, isOpen, S, Pill, Mark, Col, Flex, T, Row, TitleToggle, Tile, Card, blocks } = cx
   const kube = kubeLately(u) ? acc.find(a => a.name === 'kube') : undefined
   const latest = aws[0] ? splitProfile(aws[0].name) : null
   // Prod: a small pill by the title always; the avatar says more only when something happens.
@@ -365,6 +368,34 @@ export function nowCard(cx: Cx) {
       pl.length && !freshAsk ? T('now-sn', `step ${cur ? pl.indexOf(cur) + 1 : doneN} of ${pl.length}`, { size: 'footnote', color: 'subtle', tabular: true }) : null,
     ], { hover: false }),
   )
+  // The next meeting today, from a fresh calendar read while the layout holds Meetings: the session's own (one it holds
+  // a document or the Meet link of), else the soonest; amber two minutes either side of its start.
+  const meet = cx.layout.tabs.some(t => t.cards.includes('meetings'))
+  const nowMs = Date.now()
+  const ms = meet ? meetingsOf(cx.lnk, cx.world.calendar, nowMs) : []
+  const next = meet ? nextMeeting(ms, cx.world.calendar, nowMs) : null
+  // While that one runs, the one after it: where to go when it ends.
+  const after = meet ? afterMeeting(ms, cx.world.calendar, nowMs, next) : null
+  const hide = hidesTitles(ms, cx.world.settings.hideMeetingTitles)
+  // A running meeting and the one after it carry a now / next pill, in one column so their times start on one line;
+  // a meeting still to come, alone, carries none.
+  const meetRow = (key: string, m: Meeting, then: boolean) => {
+    const amber = isAmber(m, nowMs)
+    const live = m.state === 'live'
+    const left = Math.max(1, Math.ceil(((live ? m.end! : m.start!) - nowMs) / 60_000))
+    const when = live ? `${left} min left` : `in ${left < 60 ? `${left} min` : `${Math.floor(left / 60)} h ${left % 60} min`}`
+    const kind = live ? 'now' : then ? 'next' : ''
+    const role = !kind ? null : cx.term ? T(`${key}-p`, kind, { size: 'footnote', color: kind === 'now' ? 'success' : 'subtle' }) : cx.S(`${key}-p`, rolePillSrc(kind as 'now' | 'next'), 37, 16, kind)
+    return Row(key, [
+      Col(`${key}-m`, 2, Mark(`${key}-g`, 'Google Meet')),
+      role ? Col(`${key}-pc`, 5, role) : null,
+      Flex(`${key}-f`, T(`${key}-t`, `${hhmm(m.start!)} ${titleOf(m, hide)}`, { size: 'footnote', color: amber ? 'warning' : 'inactive' })),
+      T(`${key}-w`, when, { size: 'footnote', color: amber ? 'warning' : 'subtle', tabular: true }),
+      m.join ? <Link key={`${key}-j`} href={m.join} label="Join" /> : null,
+    ], { hover: false })
+  }
+  if (next && next.start !== undefined) nowRows.push(meetRow('now-next', next, false))
+  if (after) nowRows.push(meetRow('now-after', after, true))
   if (ask)
     nowRows.push(
       // Same inset and fill as the tiles above, so the card has one left edge.

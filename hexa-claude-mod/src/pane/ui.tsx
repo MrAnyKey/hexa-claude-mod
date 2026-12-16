@@ -256,10 +256,9 @@ export function paneUi(resolved: any, fold: Folds, term = false, nerd = false, o
       {more ? <Text size="caption" color="subtle" tabular wrap="truncate-end">{more}</Text> : null}
     </Box>
   )
-  // A pressed Button keeps the desktop's focus, and the desktop scrolls a focused element back into view whenever it draws
-  // the pane again (on every move of the wheel): the scroll was pulled back to the last tab or fold pressed. So the box
-  // around a Button that flips something is keyed by what it flipped: a press draws it anew and the focus goes with it.
-  // A fold row is itself the control: the whole line presses, no separate Show button.
+  // The box around a Button that flips something is keyed by what it flipped, so a press draws it anew; the focus the
+  // press leaves on the button is dropped in pane/unfocus.ts. A fold row is itself the control: the whole line presses,
+  // no separate Show button.
   const Fold = (key: string, label: string, id: string) => (
     <Box key={`${key}-${isOpen(id) ? 1 : 0}`} flexDirection="column" paddingLeft={NESTED.test(key) ? 3 : 1} paddingRight={1} paddingY={LOOK.air}>
       <Button key={`${key}-b`} plain hover={LOOK.noChip} onPress={flip(id)}>

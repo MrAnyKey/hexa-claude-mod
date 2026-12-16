@@ -24,10 +24,6 @@ export const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 const NS = 'xmlns="http://www.w3.org/2000/svg"'
 
-// The pane restarts an SVG's animations on every redraw: a spinner begins at the phase the clock is at, so each
-// restart carries on where the last one was instead of jumping back to the start.
-export const spinBegin = (periodMs: number) => `-${((Date.now() % periodMs) / 1000).toFixed(2)}s`
-
 export const hm = (t: number) => new Date(t).toTimeString().slice(0, 5)
 
 export const G_COMMIT = `<svg ${NS} width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.6" fill="none" stroke="#9a9a9a" stroke-width="1.5"/><path d="M1.5 8h3.9M10.6 8h3.9" stroke="#9a9a9a" stroke-width="1.5" stroke-linecap="round"/></svg>`

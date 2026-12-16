@@ -38,7 +38,7 @@ export const ext: Ext = {
   sdk: SDK_VERSION,          // required: one without it is left out
   label: 'Linear',
   hosts: ['api.linear.app'], // where r.http may go
-  link: (u, parts) => (u.hostname === 'linear.app' && parts[1] === 'issue' ? { kind: 'Linear', label: parts[2] } : null),
+  link: (u, parts) => (u.hostname === 'linear.app' && parts[1] === 'issue' ? { kind: 'Linear', label: parts[2] ?? '' } : null),
 }
 ```
 

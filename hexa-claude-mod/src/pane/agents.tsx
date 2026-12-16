@@ -1,6 +1,6 @@
 import type { SpAgent, SpKid } from '../../types'
 import { CHILD_GLYPH } from './creative'
-import { ago, spinBegin } from '../ui/draw'
+import { ago } from '../ui/draw'
 import type { Cx } from './context'
 import { ic } from './icons'
 import { BOX, plain } from './ui'
@@ -8,9 +8,11 @@ import { BOX, plain } from './ui'
 const LIVE = /^(pending|running|waiting|idle)$/
 const SHOWN = 6
 
-// The plan's orange arc, turning: a running subagent (begun at the clock's phase, so a redraw doesn't jump it).
+// The plan's orange arc, turning: a running subagent. The same picture at every drawing. The cause of the creep is the
+// desktop's (docs/feedback-scroll-anchoring.md): each time it swaps something in the pane, its scroll anchoring moves the
+// window a row. A picture that changed at every drawing (its phase from the clock) set that off ten times a second.
 export const agSpin = () =>
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="rgba(127,127,127,0.3)" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 8 8" to="360 8 8" dur="1s" begin="' + spinBegin(1000) + '" repeatCount="indefinite"/></path></svg>'
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="rgba(127,127,127,0.3)" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 8 8" to="360 8 8" dur="1s" repeatCount="indefinite"/></path></svg>'
 
 // "48k", "1.2M"
 export const kTokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}k`)

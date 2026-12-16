@@ -42,6 +42,8 @@ export type Ext = {
   // The badge (a LOGOS key) for a call on its MCP, and for a shell command that runs its programs.
   mcpBadge?: (tool: string) => string | undefined
   shellBadge?: (steps: ShellStep[]) => string | undefined
+  // An MCP call whose answer it reads (a document's title), live and in the transcript's read-back.
+  notes?: (tool: string, input: any) => boolean
   // What an MCP call says the session works on; null when the call is not one of its own.
   says?: (tool: string, input: any) => Said[] | null
   // Its forge CLI (`glab`, `gh`): the requests a step of it names, and the subcommand that takes a request's number.

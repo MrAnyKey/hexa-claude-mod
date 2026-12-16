@@ -9,6 +9,7 @@ import { readCommitPipe, readSnapshots, updateCommitPipe, updateMade, updateSnap
 import { commitUrl, forgeOf, forgeOfHost, keyOf, prUrl, refOf } from '../ext/core/git/refs'
 import { readerOf } from '../engine/exec'
 import { forgeById } from '../ext/core/git/forges'
+import { gitlabMcpOf } from '../ext/core/git/gitlab/api'
 import { addTickets } from '../ext/core/trackers/atlassian/jira'
 import { mrTargets } from '../shared/names'
 import { urlsIn } from '../shared/urls'
@@ -37,7 +38,13 @@ const gone = new Set<string>()
 // carries its folder, settings and hosts; Hexa's own forges read with their CLIs.
 async function forgeReader($: any, forge: string) {
   const ext = CUSTOM_IDS.has(forge) ? EXTS.find(e => e.id === forge) : undefined
-  return ext ? extReader($, ext) : { r: readerOf($), ctx: undefined }
+  if (ext) return extReader($, ext)
+  // GitLab: its MCP server, when the session has one, for what glab cannot read (two read tools, by their names here).
+  if (forge === 'gitlab') {
+    const via = gitlabMcpOf(((await $.tool.list().catch(() => [])) ?? []) as { name: string }[])
+    if (via) return { r: readerOf($, { mcp: [via.mr, via.pipeline] }), ctx: { gitlabMcp: via } }
+  }
+  return { r: readerOf($), ctx: undefined }
 }
 
 export async function fetchMr($: any, t: MrTarget) {

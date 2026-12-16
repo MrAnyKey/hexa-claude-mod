@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { SpLayout } from '../../types'
 import { CARD_LIST } from '../pane/card-list'
+import { OPT } from '../shared/opts'
 
 // The pane's tabs and which cards each one holds, from a file the person keeps: `~/.hexa/config/layout.json` (`~/.hexa`,
 // Hexa's own folder beside Claude's, holds `config/` and `extensions/`; `HEXA_HOME` moves it). Edited by hand, or from
@@ -16,10 +17,15 @@ export function addCards(more: Record<string, string>) {
 
 export const DEFAULT_LAYOUT: SpLayout = {
   tabs: [
-    { id: 'work', label: 'Work', cards: ['agents', 'pipeline', 'creative', 'mrs', 'jira', 'slack'] },
+    { id: 'work', label: 'Work', cards: ['agents', 'pipeline', 'creative', 'mrs', 'jira', 'docs', 'slack', 'meetings'] },
     { id: 'usage', label: 'Usage', cards: ['usage'] },
     { id: 'more', label: 'More', cards: ['links', 'status', 'feedback', 'settings'] },
   ],
+}
+
+// Whether a layout is the default (else it is the person's own).
+export function isDefault(l: SpLayout): boolean {
+  return layoutText(l) === layoutText(DEFAULT_LAYOUT)
 }
 
 // A layout from what the file says: unknown cards and repeats dropped, empty tabs dropped, Settings always reachable
@@ -71,8 +77,9 @@ export function parseLayout(text: string): { layout: SpLayout; problems: string[
   return { layout: { tabs }, problems }
 }
 
-export const layoutText = (l: SpLayout) =>
-  JSON.stringify({ tabs: l.tabs.map(t => ({ id: t.id, label: t.label, cards: t.cards })) }, null, 2) + '\n'
+export function layoutText(l: SpLayout) {
+  return JSON.stringify({ tabs: l.tabs.map(t => ({ id: t.id, label: t.label, cards: t.cards })) }, null, 2) + '\n'
+}
 
 // ---------- the file
 
@@ -183,8 +190,15 @@ export function layoutReport(k: Kept): string {
   return [
     `Hexa's layout${k.mtime ? ` (${k.path})` : ` (default; write ${k.path || '~/.hexa/config/layout.json'} to change it)`}:`,
     ...k.layout.tabs.map(t => `- ${t.label}: ${t.cards.join(', ')}`),
+    // A blank line ends the list: without it the chat draws the lines below inside its last item.
+    '',
     ...(k.problems.length ? [`Fixed in the file: ${k.problems.join('; ')}`] : []),
     `Cards: ${Object.keys(CARDS).join(', ')}.`,
-    'Edit the file, or ask in the chat (for example "move Jira to More"); /hexa layout reset goes back to the default.',
+    `Now: ${!hasOwn(k) ? 'the default' : OPT.layoutChoice === 'default' ? 'the default; your own is kept (Settings → Layout → Custom)' : 'your own'}. Edit the file, or ask in the chat (for example "move Jira to More"); /hexa layout reset goes back to the default.`,
   ].join('\n')
 }
+
+// The layout the pane draws: the person's own while Settings → Layout is Custom, else the default. The own one stays in
+// its file either way; Reset writes the default over it.
+export const hasOwn = (k: Kept) => k.mtime > 0 && !isDefault(k.layout)
+export const activeLayout = (k: Kept): SpLayout => (OPT.layoutChoice === 'default' || !hasOwn(k) ? DEFAULT_LAYOUT : k.layout)

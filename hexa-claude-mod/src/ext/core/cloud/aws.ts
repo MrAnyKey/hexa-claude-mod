@@ -11,6 +11,14 @@ export const aws: Ext = {
   serviceKinds: ['AWS'],
   link: (u, parts) => {
     if (!/(^|\.)aws\.amazon\.com$|awsapps\.com$/.test(u.hostname)) return null
+    // The access portal's sign-in to an account (`/start/#/console?account_id=…&role_name=…`) names the role and the
+    // account, not its address.
+    if (/awsapps\.com$/.test(u.hostname)) {
+      const q = new URLSearchParams(u.hash.replace(/^#\/?[^?]*\??/, ''))
+      const acct = q.get('account_id') ?? ''
+      const role = q.get('role_name') ?? ''
+      return { kind: 'AWS', label: acct || role ? ['console', role, acct].filter(Boolean).join(' · ') : 'access portal' }
+    }
     const region = u.searchParams.get('region') ?? ''
     return { kind: 'AWS', label: `${parts[0] ?? u.hostname}${region ? ' · ' + region : ''}${u.hash ? ' ' + u.hash.slice(1, 40) : ''}` }
   },

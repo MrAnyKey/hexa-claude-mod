@@ -70,7 +70,31 @@ async function jobsOf(r: Reader, host: string, p: string, pipeline: number): Pro
 const FULL_MS = 5 * 60_000
 const running = (s: MrSnapshot) => ACTIVE.test(s.pipelineStatus) || s.jobs.some(j => ACTIVE.test(j.status)) || (!!s.post && (ACTIVE.test(s.post.status) || s.post.jobs.some(j => ACTIVE.test(j.status))))
 
-export async function gitlabSnapshot(r: Reader, t: MrTarget, _ctx?: unknown, prev?: MrSnapshot): Promise<MrSnapshot> {
+// Hosts glab failed on, and until when it is not tried again there.
+const GLAB_DOWN = new Map<string, number>()
+const GLAB_RETRY_MS = 10 * 60_000
+
+// glab first: it reads more (commit statuses, the pipeline after a merge). Where it cannot (not installed, not logged in to
+// the host), the GitLab MCP server the session has; a request glab says is gone stays gone.
+export async function gitlabSnapshot(r: Reader, t: MrTarget, ctx?: unknown, prev?: MrSnapshot): Promise<MrSnapshot> {
+  const via = (ctx as { gitlabMcp?: GitlabMcp } | undefined)?.gitlabMcp
+  // A host glab could not read a moment ago goes straight to the MCP server (no failing glab call on every poll).
+  if (via && (GLAB_DOWN.get(t.host) ?? 0) > Date.now())
+    return gitlabMcpSnapshot(r, t, via).catch(e => {
+      throw new Error(`glab: failed on ${t.host} a moment ago, tried again later · GitLab MCP: ${String(e?.message ?? e).slice(0, 120)}`)
+    })
+  try {
+    return await glabSnapshot(r, t, prev)
+  } catch (err) {
+    if (!via || /\b404\b/.test(String((err as Error)?.message ?? err))) throw err
+    GLAB_DOWN.set(t.host, Date.now() + GLAB_RETRY_MS)
+    return await gitlabMcpSnapshot(r, t, via).catch(e => {
+      throw new Error(`glab: ${String((err as Error)?.message ?? err).slice(0, 120)} · GitLab MCP: ${String(e?.message ?? e).slice(0, 120)}`)
+    })
+  }
+}
+
+async function glabSnapshot(r: Reader, t: MrTarget, prev?: MrSnapshot): Promise<MrSnapshot> {
   const p = `projects/${encodeURIComponent(t.project)}`
   const get = (endpoint: string): Promise<any> => r.get('glab', t.host, endpoint)
   const mr = await get(`${p}/merge_requests/${t.iid}`)
@@ -164,4 +188,85 @@ export async function gitlabCommit(r: Reader, t: { host: string; project: string
   const pipe = c.last_pipeline
   const jobs = pipe ? await jobsOf(r, t.host, p, pipe.id) : []
   return { sha: String(c.short_id ?? sha), title: String(c.title ?? ''), url: String(c.web_url ?? ''), status: pipe?.status ?? 'none', pipelineUrl: pipe?.web_url ?? '', jobs }
+}
+
+// GitLab's own MCP server, for a host glab cannot read (not installed, or not logged in there). Its merge request
+// comes in one call with its pipelines, approvals and discussions (GraphQL-shaped: camelCase, `nodes`, gid ids), its
+// pipeline's jobs in a second (REST-shaped). It has no commit statuses and no pipeline after a merge.
+export type GitlabMcp = { server: string; mr: string; pipeline: string }
+export const GITLAB_MCP_READS = ['get_merge_request', 'get_pipeline']
+// The server whose tools end in get_merge_request and get_pipeline (a client may prefix them, as gitlab_com_), and
+// whose name or tools say GitLab.
+export function gitlabMcpOf(tools: { name: string }[]): GitlabMcp | null {
+  const by = new Map<string, Partial<GitlabMcp>>()
+  for (const t of tools) {
+    const m = /^mcp__(.+?)__(\w*?)(get_merge_request|get_pipeline)$/.exec(t.name)
+    // the tool's own prefix is none, or one that names GitLab (a client's gitlab_com_): never another verb (batch_get_pipeline)
+    if (!m || !/gitlab/i.test(`${m[1]}${m[2]}`) || (m[2] !== '' && !/gitlab/i.test(m[2]!))) continue
+    const s = by.get(m[1]!) ?? { server: m[1]! }
+    if (m[3] === 'get_merge_request') s.mr = `${m[2]}${m[3]}`
+    else s.pipeline = `${m[2]}${m[3]}`
+    by.set(m[1]!, s)
+  }
+  for (const s of by.values()) if (s.mr && s.pipeline) return s as GitlabMcp
+  return null
+}
+
+const gid = (s: unknown) => Number(String(s ?? '').split('/').pop()) || 0
+const lower = (s: unknown) => String(s ?? '').toLowerCase()
+const answer = (res: any): any => {
+  const text = ((res?.content ?? []) as any[]).map(c => c?.text ?? '').join('')
+  if (res?.isError) throw new Error(text.slice(0, 200) || 'the GitLab MCP server said no')
+  return res?.structuredContent ?? JSON.parse(text)
+}
+
+// The snapshot from the MCP server's answers, as gitlabSnapshot makes it from glab's.
+export function mcpMrSnapshot(mr: any, pipe: any | null, host: string): MrSnapshot {
+  const pipes = ((mr.pipelines?.nodes ?? []) as any[]).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+  const head = pipes.find(p => p.sha === mr.diffHeadSha) ?? pipes[0]
+  const discussions = (mr.discussions?.nodes ?? []) as any[]
+  const notesOf = (d: any) => (d.notes?.nodes ?? []) as any[]
+  const threads: MrThread[] = discussions
+    .filter(d => d.resolvable && !d.resolved && notesOf(d).length)
+    .map(d => {
+      const n = notesOf(d)[0]
+      const author = String(n.author?.username ?? '?')
+      return {
+        author,
+        isBot: /bot|duo|baz|atlantis/i.test(author),
+        text: String(n.body ?? '').replace(/\s+/g, ' ').slice(0, 90),
+        url: `${mr.webUrl}#note_${gid(n.id)}`,
+        replied: notesOf(d).slice(1).some(m => !m.system && m.author?.username !== author),
+      }
+    })
+  const notes = discussions.flatMap(notesOf).filter(n => !n.system).map(n => ({ body: String(n.body ?? ''), created_at: String(n.createdAt ?? ''), author: { username: n.author?.username } }))
+  const jobs = pipe ? ((pipe.jobs ?? []) as any[]).slice().sort((x, y) => x.id - y.id).map(glJob) : []
+  const approvedBy = ((mr.approvedBy?.nodes ?? []) as any[]).map(a => String(a.username ?? '')).filter(Boolean)
+  return {
+    ...(mr.mergedAt ? { mergedAt: Date.parse(mr.mergedAt) || undefined } : {}),
+    title: String(mr.title ?? ''),
+    state: String(mr.state ?? ''),
+    url: String(mr.webUrl ?? ''),
+    mergeStatus: lower(mr.detailedMergeStatus),
+    pipelineStatus: head ? lower(pipe?.status ?? head.status) : 'none',
+    pipelineUrl: head ? String(pipe?.web_url ?? `https://${host}${head.path ?? ''}`) : '',
+    jobs,
+    atlantis: parseAtlantis(notes),
+    threads,
+    fetchedAt: Date.now(),
+    updatedAt: Math.max(Date.parse(head?.updatedAt ?? '') || 0, Date.parse(mr.updatedAt ?? '') || 0),
+    branch: String(mr.sourceBranch ?? ''),
+    target: String(mr.targetBranch ?? ''),
+    threadsTotal: discussions.filter(d => d.resolvable).length,
+    fullAt: Date.now(),
+    reviewers: ((mr.reviewers?.nodes ?? []) as any[]).map(r => String(r.name ?? r.username ?? '')).filter(Boolean),
+    ...(mr.approvalsRequired !== undefined && { approvals: { required: Number(mr.approvalsRequired ?? 0), left: Number(mr.approvalsLeft ?? 0), by: approvedBy } }),
+  }
+}
+
+export async function gitlabMcpSnapshot(r: Reader, t: MrTarget, via: GitlabMcp): Promise<MrSnapshot> {
+  const mr = answer(await r.mcp(via.server, via.mr, { project_id: t.project, merge_request_iid: Number(t.iid), include: ['pipelines', 'approvals', 'discussions'] }))
+  const head = ((mr.pipelines?.nodes ?? []) as any[]).find(p => p.sha === mr.diffHeadSha) ?? ((mr.pipelines?.nodes ?? []) as any[])[0]
+  const pipe = head ? answer(await r.mcp(via.server, via.pipeline, { id: t.project, pipeline_id: gid(head.id), include: ['jobs'] })) : null
+  return mcpMrSnapshot(mr, pipe, t.host)
 }

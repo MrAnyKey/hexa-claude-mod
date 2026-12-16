@@ -5,6 +5,10 @@ import { themeChoices } from './theme'
 import { namesHexa } from '../config/avatars'
 
 // The plugin's options without /config; closed by default.
+// Hide meeting titles: In meetings (the default), On (at all times), Off (never); On and Off in the column the other rows'
+// On and Off stand in.
+const TITLES_LABEL = { meetings: 'In meetings', always: 'On', never: 'Off' } as const
+
 export function settingsCard(cx: Cx) {
   const { Box, Text, Button, defaults, isOpen, S, Col, Flex, T, Row, Card, Header, blocks } = cx
   const O = cx.world.settings
@@ -16,6 +20,8 @@ export function settingsCard(cx: Cx) {
   const demoPress = () => cx.act.toast('Demo: nothing is changed')
   const ch = cx.world.channel
   const asking = Date.now() - cx.live.closeAskAt < 5000
+  const own = cx.world.layoutOwn
+  const resetAsk = own && Date.now() - (cx.live.resetAskAt ?? 0) < 5000
   // What each switch does: an ⓘ by its label shows it on hover (no grey line under every row), as the Usage
   // tab's tips do: a card opening upward over what is above, in the pane's raised fill.
   const TIP: Record<string, string> = {
@@ -24,6 +30,8 @@ export function settingsCard(cx: Cx) {
     'set-band': 'One line above the prompt with what needs a glance: a risky call, a waiting session, a failed pipeline, helpers at work, a limit near.',
     'set-button': 'A ⬡ Hexa button above the prompt while the pane is closed.',
     'set-channel': 'Stable gets releases only; Dev gets every build to try. A switch installs the other channel, carries your settings over, then asks for /reload-plugins.',
+    'set-layout': 'The pane\'s tabs and cards. Custom is your own (ask in the chat: "move Jira to More"; or edit ~/.hexa/config/layout.json); Default shows the default and keeps your own for later. Reset writes the default over your own. /hexa layout shows it.',
+    'set-titles': 'In meetings: titles read "Meeting" while a meeting runs, so a shared screen shows none. On: at all times. Off: titles always show.',
     'set-update': 'Put a new version in by itself as soon as the marketplace has one (checked every 30 minutes). Off: the Now card offers it in green, one press.',
     'set-speech': 'Her speech clouds: prod commands, a question waiting for you, a new version. Needs Anime extras.',
     'set-nerd': 'In a terminal whose font is a Nerd Font (MesloLGS NF, Cascadia Code NF, JetBrains Mono NF...), the pane draws its icons from it. A terminal cannot tell which font it uses, so this is yours to switch.',
@@ -55,6 +63,18 @@ export function settingsCard(cx: Cx) {
     <Button key={key} plain hover={LOOK.noChip} onPress={on ? () => {} : press}>
       <Text key={`${key}-t`} color={on ? 'success' : 'inactive'} weight={on ? 'semibold' : undefined}>{`${on ? '●' : '○'} ${label}`}</Text>
     </Button>
+  )
+  const titlesNarrow = !cx.term && cx.innerCols < 60
+  const titlesButtons = (
+    <Box key="set-titles-t" flexShrink={0} flexDirection="row" alignItems="center" columnGap={cx.term ? 2 : 1}>
+      {(['meetings', 'always', 'never'] as const).map(v =>
+        cx.term ? (
+          Pick(`set-titles-${v}`, TITLES_LABEL[v], O.hideMeetingTitles === v, cx.demo ? demoPress : () => cx.act.setOpt('hideMeetingTitles', v))
+        ) : (
+          <Button key={`set-titles-${v}`} variant={O.hideMeetingTitles === v ? 'primary' : 'secondary'} onPress={O.hideMeetingTitles === v ? () => {} : cx.demo ? demoPress : () => cx.act.setOpt('hideMeetingTitles', v)}>{TITLES_LABEL[v]}</Button>
+        ),
+      )}
+    </Box>
   )
   // On | Off as two native buttons, the current one primary; `ask` swaps them for one confirm button.
   const Toggle = (key: string, isOn: boolean, press0: () => any, ask?: string) => {
@@ -118,6 +138,41 @@ export function settingsCard(cx: Cx) {
           ) : T('set-channel-n', 'loaded from a folder', { size: 'caption', color: 'inactive' }),
           !ch,
         ),
+        // Default or Custom (the person's own, kept in its file while Default is drawn); Reset, under it, writes the default
+        // over the own one on a second press.
+        ...SRow(
+          'set-layout',
+          'Layout',
+          own ? (
+            <Box key="set-layout-t" flexShrink={0} flexDirection="row" alignItems="center" columnGap={cx.term ? 2 : 1}>
+              {(['default', 'custom'] as const).map(v =>
+                cx.term ? (
+                  Pick(`set-layout-${v}`, v === 'default' ? 'Default' : 'Custom', O.layoutChoice === v, cx.demo ? demoPress : () => cx.act.setOpt('layoutChoice', v))
+                ) : (
+                  <Button key={`set-layout-${v}`} variant={O.layoutChoice === v ? 'primary' : 'secondary'} onPress={O.layoutChoice === v ? () => {} : cx.demo ? demoPress : () => cx.act.setOpt('layoutChoice', v)}>{v === 'default' ? 'Default' : 'Custom'}</Button>
+                ),
+              )}
+            </Box>
+          ) : (
+            T('set-layout-d', 'Default', { size: 'caption', color: 'inactive' })
+          ),
+        ),
+        own
+          ? Row('set-layout-sub', [
+              Col('set-layout-si', 2, null),
+              Flex('set-layout-sf', T('set-layout-st', resetAsk ? 'replaces your own layout with the default' : O.layoutChoice === 'default' ? 'yours is kept for later' : 'yours · ~/.hexa/config/layout.json', { size: 'caption', color: 'inactive' })),
+              // a button like every other press in Settings; its confirm the primary one, as "Close pane?" is
+              cx.term ? (
+                <Button key="set-layout-reset" plain hover={LOOK.noChip} onPress={cx.act.resetLayout}>
+                  {cx.Press(resetAsk ? 'Replace yours?' : 'Reset')}
+                </Button>
+              ) : (
+                <Button key="set-layout-reset" variant={resetAsk ? 'primary' : 'secondary'} onPress={cx.act.resetLayout}>{resetAsk ? 'Replace yours?' : 'Reset'}</Button>
+              ),
+            ], { hover: false })
+          : null,
+        ...(titlesNarrow ? SRow('set-titles', 'Hide meeting titles', null) : SRow('set-titles', 'Hide meeting titles', titlesButtons)),
+        titlesNarrow ? Row('set-titles-b', [Flex('set-titles-bf', null), titlesButtons], { hover: false }) : null,
         ...SRow('set-update', 'Update automatically', Toggle('set-update-t', O.autoUpdate, () => cx.act.setOpt('autoUpdate', !OPT.autoUpdate))),
         ...SRow(
           'set-speech',

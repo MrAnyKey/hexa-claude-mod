@@ -13,6 +13,10 @@ export const atlassianServer = (tools: { name: string }[]) => serverOf(tools, 'g
 let mcpSite = ''
 let mcpAskedAt = 0
 const SITE_RETRY_MS = 5 * 60_000
+// ↻ asks again at once: a miss may have been a sign-in that has since been renewed.
+export function askSiteAgain() {
+  mcpAskedAt = 0
+}
 // The Jira site: one this session linked to, else this account's cached one, else the first the Atlassian MCP reaches
 // (the first *.atlassian.net address in its answer, whatever its format); a miss is asked again after a while.
 async function jiraSite($: any): Promise<string> {

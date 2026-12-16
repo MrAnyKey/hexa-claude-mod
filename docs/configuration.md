@@ -115,7 +115,7 @@ two seconds of a change; a broken file keeps the last good layout and says why i
 ```json
 {
   "tabs": [
-    { "label": "Work", "cards": ["agents", "pipeline", "creative", "mrs", "jira", "slack"] },
+    { "label": "Work", "cards": ["agents", "pipeline", "creative", "mrs", "jira", "docs", "slack", "meetings"] },
     { "label": "Usage", "cards": ["usage"] },
     { "label": "More", "cards": ["links", "status", "feedback", "settings"] }
   ]
@@ -130,6 +130,8 @@ two seconds of a change; a broken file keeps the last good layout and says why i
 | `mrs` | Merge requests |
 | `jira` | Jira tickets |
 | `slack` | Slack threads |
+| `docs` | the Google documents the session read or edited, by their Drive folder |
+| `meetings` | in a session that has to do with meetings: today's from your Google Calendar connector, the meetings of the session's documents and its Meet links, with their documents |
 | `usage` | cost, cache, tokens |
 | `links` | links |
 | `status` | connectors and CLI logins |
@@ -142,7 +144,18 @@ not on shows the counts and dots of its cards, so a card moved to another tab ta
 Changing it:
 - by hand, in the file;
 - from the chat: "move Jira to More", "put Usage first". Claude changes it through Hexa's deferred `layout` tool;
-- `/hexa layout` shows it, `/hexa layout reset` writes the default.
+- `/hexa layout` shows it, `/hexa layout reset` writes the default;
+- Settings → Layout: Default, or over your own Default | Custom (per account; Default keeps your own in its file, and
+  saving a layout turns Custom on); Reset writes the default over your own on a second press.
+
+With the Meetings card in the layout, Hexa reads today's events from your Google Calendar connector itself, read-only,
+every three minutes, once for all your sessions; it keeps an event's time, title, Meet link and attached documents, never who is invited. The Now
+card names the session's own meeting today (one it holds a document or the Meet link of), else the soonest; the band
+warns of the soonest, amber two minutes either side of its start. The Meetings card shows only in a session that has
+to do with meetings: it used the calendar, holds a Meet link or a meeting's document. A document of the session that
+no meeting of today holds is looked up in the calendar, two weeks either side, and its meeting shows with its date.
+While a meeting runs every meeting title reads "Meeting" (Settings → Hide meeting titles: In meetings, the default | On, at all times | Off, never). Without the card (a layout of your own that leaves it out) nothing of the calendar is read; without a calendar
+connector the card shows only the Meet links the session holds.
 
 ## Commands
 
@@ -150,6 +163,11 @@ Changing it:
 |---|---|
 | `/hexa on` / `/hexa off` | the pane for this account |
 | `/hexa refresh` | fetch everything now (also ↻ in the Now card) |
-| `/hexa layout [reset]` | the layout file, or the default back |
+| `/hexa layout [reset]` | the layout file; or the default back |
+| `/hexa themes [add dusk]` | the themes in `~/.hexa/themes` and what is wrong in any; write the example |
+| `/hexa avatars` | the art in `~/.hexa/avatars`, its names and moods, and what is wrong in any |
 | `/hexa extensions [add <name> \| sync]` | what is loaded; make an example; copy TypeScript ones in now |
 | `/hexa debug on` / `off` | write what the pane does (every scroll move, render, press and focus move) to `~/.hexa/debug/pane.log`, to send with a bug report |
+| `/hexa debug bisect` | a scroll check: the pane drawn with one kind of element left out at a time |
+| `/hexa perf` | how long the pane's last renders took |
+| `/hexa-say prod \| read \| ask \| <text>` | the avatar says a line (with Anime extras on) |

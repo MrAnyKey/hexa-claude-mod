@@ -7,6 +7,18 @@ import type { Cx } from './context'
 import { statusCircleSrc } from './icons'
 import { BOX, LOOK } from './ui'
 
+// The Usage card's mark: three bars, so its title stands on the line of the other cards' titles wherever a layout puts it.
+const BARS = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16"><path d="M2.5 13.5h11M4.75 11V8.5M8 11V5.5M11.25 11V3" fill="none" stroke="#a0a0a0" stroke-width="1.4" stroke-linecap="round"/></svg>'
+// The sub-cards' marks, in the same line art: a hint, the money, the models, the tokens, the sessions it started.
+const subMark = (path: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16"><g fill="none" stroke="#a0a0a0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${path}</g></svg>`
+const SUB_MARK = {
+  adv: subMark('<path d="M6 11.5h4M6.5 13.5h3M6 11.5c0-1.5-2.5-2.5-2.5-5a4.5 4.5 0 0 1 9 0c0 2.5-2.5 3.5-2.5 5"/>'),
+  money: subMark('<path d="M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0zM10 6.2C9.6 5.5 8.9 5.2 8 5.2c-1.1 0-2 .6-2 1.4 0 1.9 4 1 4 2.8 0 .8-.9 1.4-2 1.4-.9 0-1.6-.3-2-1M8 3.8v1.4M8 10.8v1.4"/>'),
+  models: subMark('<path d="M8 2l5.5 2.75L8 7.5 2.5 4.75zM2.5 8l5.5 2.75L13.5 8M2.5 11.25l5.5 2.75 5.5-2.75"/>'),
+  tok: subMark('<path d="M2.75 2.75h3.5v3.5h-3.5zM9.75 2.75h3.5v3.5h-3.5zM2.75 9.75h3.5v3.5h-3.5zM9.75 9.75h3.5v3.5h-3.5z"/>'),
+  kids: subMark('<path d="M2 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zM11 4a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zM11 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0zM5 8h1.5M6.5 8c2 0 2-4 4.5-4M6.5 8c2 0 2 4 4.5 4"/>'),
+} as const
+
 // The cost-per-hour chart's height in whole rows (20 px each): its box is exactly this tall and clips; its picture is
 // as tall in px.
 const CHART_ROWS = 5
@@ -353,7 +365,7 @@ export function usageCard(cx: Cx) {
   // Every reply of the session and its subagents, priced as Claude prices them: the whole session, restarts and all.
   const replies = (tokens.priced ?? 0) + ag.reduce((a: number, x: SpAgent) => a + (x.usage?.priced ?? 0), 0)
   if (!total && !inputOf(tokens) && !ag.length && !kids.length) {
-    blocks.push([Card('c-us', [Row('us-none', [Flex('us-none-f', T('us-none-t', 'Nothing used yet', { color: 'subtle' }))], { hover: false })], Header('h-us', null, 'Usage', []))])
+    blocks.push([Card('c-us', [Row('us-none', [Flex('us-none-f', T('us-none-t', 'Nothing used yet', { color: 'subtle' }))], { hover: false })], Header('h-us', Col('h-us-m', 2, S('h-us-g', BARS, 14, 14, 'usage')), 'Usage', []))])
     return
   }
 
@@ -436,7 +448,7 @@ export function usageCard(cx: Cx) {
   const calc = tokens.reading != null
     ? [S('h-us-spin', statusCircleSrc('running'), 16, 16, 'calculating'), T('h-us-calc', `calculating ${pct(tokens.reading)}`, { size: 'footnote', color: 'subtle' })]
     : []
-  const head1 = Header('h-us', null, 'Usage', calc.length ? calc : [T('h-us-s', ['this session', c?.startedAt ? dur(Date.now() - c.startedAt) : ''].filter(Boolean).join(' · '), { size: 'footnote', color: 'subtle' })])
+  const head1 = Header('h-us', Col('h-us-m', 2, S('h-us-g', BARS, 14, 14, 'usage')), 'Usage', calc.length ? calc : [T('h-us-s', ['this session', c?.startedAt ? dur(Date.now() - c.startedAt) : ''].filter(Boolean).join(' · '), { size: 'footnote', color: 'subtle' })])
   const out: any[][] = [[Card('c-us', summary, head1)]]
 
   // ---------- 1b. how it is used: hints on what cost money without need (shared/advice.ts), then the account's own
@@ -507,7 +519,7 @@ export function usageCard(cx: Cx) {
       })
     }
     const saved = costly.reduce((a, h) => a + h.usd, 0)
-    const head = Header('h-us-adv', null, 'How it’s used', [
+    const head = Header('h-us-adv', S('h-us-adv-g', SUB_MARK.adv, 14, 14, 'adv'), 'How it’s used', [
       acts.length ? T('h-us-adv-s', `${acts.length} hint${acts.length > 1 ? 's' : ''}${costly.length ? ` · ${money(saved)} of ${money(replies)}` : ''}`, { size: 'footnote', color: 'subtle' }) : null,
       HeadTip('advice', 'us-adv'),
     ].filter(Boolean))
@@ -562,7 +574,7 @@ export function usageCard(cx: Cx) {
     }
     const unpriced = [tokens, ...ag.map((a: SpAgent) => a.usage)].some(t => t?.unpriced)
     rows.push(Row('us-m-note', [Flex('us-m-nf', T('us-m-nt', `Priced from each reply’s tokens at API rates${unpriced ? '; a model without a price is left out' : ''}. Cost above is Claude’s own count, which can lose part of the session when its engine restarts; “from transcripts” counts every reply.`, { size: 'footnote', color: 'subtle' }))], { hover: false }))
-    out.push([Card('c-us-money', [Flow('money'), ...rows].filter(Boolean), Header('h-us-money', null, 'Where the money went', [HeadTip('money', 'us-money')]))])
+    out.push([Card('c-us-money', [Flow('money'), ...rows].filter(Boolean), Header('h-us-money', S('h-us-money-g', SUB_MARK.money, 14, 14, 'money'), 'Where the money went', [HeadTip('money', 'us-money')]))])
   }
 
   // ---------- by model: the same $ by model family
@@ -575,7 +587,7 @@ export function usageCard(cx: Cx) {
     models.forEach(([m, v], n) =>
       rows.push(Row(`us-md-${m}`, [Col(`us-md-${m}-c`, 2, S(`us-md-${m}-d`, sq(BAR[n % BAR.length]!), 8, 8, m)), Flex(`us-md-${m}-f`, T(`us-md-${m}-n`, m[0]!.toUpperCase() + m.slice(1))), T(`us-md-${m}-p`, pct(v / mSum), { size: 'footnote', tabular: true, color: 'subtle' }), T(`us-md-${m}-v`, money(v), { tabular: true })], { pad: 1 })),
     )
-    out.push([Card('c-us-models', rows, Header('h-us-models', null, 'By model', []))])
+    out.push([Card('c-us-models', rows, Header('h-us-models', S('h-us-models-g', SUB_MARK.models, 14, 14, 'models'), 'By model', []))])
   }
 
   // ---------- 3. the session's own tokens by kind, and whether the cache works
@@ -593,7 +605,7 @@ export function usageCard(cx: Cx) {
     rows.push(
       Row('us-k-verdict', [Flex('us-k-vf', <Text key="us-k-vt" size="footnote" wrap="truncate-end"><Text color={works ? GREEN : AMBER}>{works ? 'Cache works' : 'Cache hit is low'}</Text><Text color="subtle">{works ? ` · it served ${pct(hit ?? 0)} of the input` : ` · ${pct(hit ?? 0)} of the input came from the cache`}</Text></Text>)], { hover: false }),
     )
-    out.push([Card('c-us-tok', [Flow('tokens'), ...rows].filter(Boolean), Header('h-us-tok', null, 'Tokens', [HeadTip('tokens', 'us-tok')]))])
+    out.push([Card('c-us-tok', [Flow('tokens'), ...rows].filter(Boolean), Header('h-us-tok', S('h-us-tok-g', SUB_MARK.tok, 14, 14, 'tok'), 'Tokens', [HeadTip('tokens', 'us-tok')]))])
   }
 
   // ---------- 4. the sessions it started: tokens only
@@ -608,7 +620,7 @@ export function usageCard(cx: Cx) {
         T(`${k}-uh`, [s.subsUsd ? `${money(s.subsUsd)} subagents` : '', `${kTok(inputOf(s.usage))} in / ${kTok(s.usage.output)} out`, h != null ? `cache ${pct(h)}` : ''].filter(Boolean).join(' · '), { size: 'footnote', tabular: true, color: lowHit(s.usage) ? AMBER : 'subtle' }),
       ]))
     })
-    out.push([Card('c-us-kids', [Flow('kids'), ...rows].filter(Boolean), Header('h-us-kids', null, 'Sessions it started', [HeadTip('kids', 'us-kids')]))])
+    out.push([Card('c-us-kids', [Flow('kids'), ...rows].filter(Boolean), Header('h-us-kids', S('h-us-kids-g', SUB_MARK.kids, 14, 14, 'kids'), 'Sessions it started', [HeadTip('kids', 'us-kids')]))])
   }
   blocks.push(...out)
 }

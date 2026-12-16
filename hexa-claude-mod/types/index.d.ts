@@ -68,7 +68,8 @@ export type SpReadback = { v: string; path: string; head: string; offset: number
 export type SpItem = { kind: string; key: string; data: unknown; fetchedAt: number; error?: string; fails?: number }
 export type SpItems = Record<string, Record<string, SpItem>>
 
-export type SpLink = { url: string; kind: string; label: string; sub?: string; src?: 'person' | 'agent'; at: number }
+// `edited`: when this session last changed the document's content (a Google document).
+export type SpLink = { url: string; kind: string; label: string; sub?: string; src?: 'person' | 'agent'; at: number; edited?: number }
 
 export type SpTicket = {
   key: string
@@ -211,6 +212,8 @@ export type SpLive = {
   demo: string
   // When the Settings card asked "Close pane?".
   closeAskAt: number
+  // When Settings → Reset was pressed over the person's own layout (a second press within 5 s writes the default).
+  resetAskAt?: number
   // The hint or suggestion last handed to Claude ("Ask Claude ›"), and when: its row says so for a few seconds.
   handed?: { key: string; at: number }
   // The band's details unfolded for this state of its line ("helpers", "waits", "failed"), or none.
@@ -242,6 +245,19 @@ export type SpAgent = {
   // What /cost counts for it: its requests' tokens and their price.
   usage?: SpTokens
 }
+
+// Today's meetings from the Google Calendar connector (meet/calendar.ts). An event keeps only what the pane shows.
+// `kind`: the glyph for a document that is not Google's own: Claude's meeting notes reuse the grey Drive file's.
+export type CalDoc = { id: string; title: string; url: string; kind?: string }
+export type CalEvent = { id: string; title: string; start: number; end: number; allDay: boolean; meet?: string; join?: string; link?: string; docs: CalDoc[] }
+// `byDoc`: the meeting each of the session's documents belongs to on another day (none: looked, found none).
+export type DocMeet = { at: number; ev?: CalEvent; failed?: boolean }
+// `found`: a Calendar connector is there; `at`: the last good read; `error` and `failedAt`: the last read failed;
+// `held`: the events the session opened itself (heldEvents), joined in when the pane reads its world.
+export type Calendar = { found: boolean; events: CalEvent[]; at: number; error?: string; failedAt?: number; byDoc?: Record<string, DocMeet>; held?: CalEvent[] }
+// Each document's Drive folder and each folder's name, for the Docs card's groups (docs/folders.ts).
+export type DriveRead = { at: number; fails?: number }
+export type Drive = { parent: Record<string, DriveRead & { id?: string; trashed?: boolean }>; folder: Record<string, DriveRead & { name?: string }> }
 
 declare module 'claude-code' {
   interface PluginState {
@@ -279,6 +295,10 @@ declare module 'claude-code' {
       avatars: Shaped<{ list: { id: string; name: string; moods: string[]; problems: string[]; stamp: string }[]; problems: string[]; dir: string; sig: string }>
       // Extensions' own data: extension id → key → one read (items.ts).
       items: Shaped<SpItems>
+      calendar: Shaped<Calendar>
+      // The events the session itself opened (a calendar's get_event), by id, apart from the poll's `calendar`.
+      heldEvents: Shaped<Record<string, CalEvent>>
+      drive: Shaped<Drive>
     }
   }
 }

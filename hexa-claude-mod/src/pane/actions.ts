@@ -1,5 +1,6 @@
 import { WAKE_S, avatarName, markEntrance } from '../ui/avatar'
-import { updateLive, updateMood, updateSpeak } from '../engine/state'
+import { readLive, updateLive, updateMood, updateSpeak } from '../engine/state'
+import { DEFAULT_LAYOUT, isDefault, readLayout, writeLayout } from '../config/layout'
 import { OPT } from '../shared/opts'
 import { traceLine } from './memo'
 import { run } from '../engine/io'
@@ -111,8 +112,29 @@ export async function greet($: any) {
   await updateMood($, () => ({ state: 'listening', at: Date.now() + WAKE_S * 1000 }))
 }
 
+// A confirm button stands for five seconds; once they are over it goes back, as nothing else redraws the pane then.
+const ASK_MS = 5000
+function endAsk($: any, clear: (l: any) => any) {
+  $.clock.sleep(ASK_MS + 100).then(() => updateLive($, clear)).catch(() => {})
+}
+
+// Settings → Reset: the person's own layout gives way to the default on a second press within five seconds.
+export async function resetLayout($: any) {
+  if (isDefault((await readLayout($)).layout)) return
+  const lv = await readLive($)
+  if (!(Date.now() - (lv.resetAskAt ?? 0) < ASK_MS)) {
+    const at = Date.now()
+    await updateLive($, l => ({ ...l, resetAskAt: at }))
+    endAsk($, l => (l.resetAskAt === at ? { ...l, resetAskAt: undefined } : l))
+    return
+  }
+  await writeLayout($, DEFAULT_LAYOUT)
+  await updateLive($, l => ({ ...l, resetAskAt: undefined }))
+}
 // "Close pane?": a second press within 5 s turns the pane off (the Settings card reads live.closeAskAt).
 export async function askClose($: any) {
-  await updateLive($, l => ({ ...l, closeAskAt: Date.now() }))
+  const at = Date.now()
+  await updateLive($, l => ({ ...l, closeAskAt: at }))
+  endAsk($, l => (l.closeAskAt === at ? { ...l, closeAskAt: 0 } : l))
 }
 

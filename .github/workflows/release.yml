@@ -1,6 +1,7 @@
 # A GitHub release for every version tag the release pipeline pushes (vX.Y.Z on main, vX.Y.Z-dev.N on dev): a
-# prerelease for a dev build. The notes say which channel it is on, how to install it, and the checks the build passed
-# (the commit's "Check:" lines).
+# prerelease for a dev build. Its body: the release notes from the tag's message (the same text as the landing's
+# /releases page), then which channel it is on, how to install it, and the checks the build passed (the commit's
+# "Check:" lines).
 name: release
 
 on:
@@ -33,6 +34,12 @@ jobs:
           # shellcheck disable=SC2016 # the backticks are Markdown, not a command
           checks=$(gh api "repos/$REPO/commits/$sha" --jq .commit.message | sed -n 's/^Check: \([^ ]*\) | \(.*\)$/- `\1`: \2/p')
           notes=$(mktemp)
+          # The tag's message less its first line ("Hexa X.Y.Z") and its signature; a lightweight tag has none.
+          obj=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha')
+          case "$obj" in
+            tag\ *) gh api "repos/$REPO/git/tags/${obj#tag }" --jq .message | sed '/^-----BEGIN /,$d' | sed '1{/^Hexa /d}' | sed '/./,$!d' > "$notes" ;;
+          esac
+          if [ -s "$notes" ]; then printf '\n---\n\n' >> "$notes"; fi
           case "$version" in
             *-dev.*)
               prerelease=--prerelease
@@ -43,7 +50,7 @@ jobs:
                 echo "/plugin marketplace add https://github.com/$REPO.git#dev"
                 echo '/plugin install hexa@hexa-dev'
                 echo '```'
-              } > "$notes"
+              } >> "$notes"
               ;;
             *)
               prerelease=--latest
@@ -54,7 +61,9 @@ jobs:
                 echo "/plugin marketplace add $REPO"
                 echo '/plugin install hexa@hexa'
                 echo '```'
-              } > "$notes"
+                echo
+                echo "Every release's notes: [hexa.mranykey.com/releases](https://hexa.mranykey.com/releases/$version)."
+              } >> "$notes"
               ;;
           esac
           {

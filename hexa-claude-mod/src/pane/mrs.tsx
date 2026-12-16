@@ -1,5 +1,5 @@
 import { forgeById } from '../ext/core/git/forges'
-import { freshness, mrDue } from '../shared/view'
+import { freshness, mrDebugPrompt, mrDue } from '../shared/view'
 import { ACTIVE } from '../shared/constants'
 import { forgeOf, keyOf, prUrl, refOf } from '../ext/core/git/refs'
 import { REPO_ICON, ago, clip, ruleSvg } from '../ui/draw'
@@ -81,7 +81,8 @@ export function mrsCard(cx: Cx) {
           {node}
         </Box>
       )
-      const age = sn ? Age(`mr-${k}-age`, ago(sn.updatedAt || sn.fetchedAt)) : null
+      // Never read (its first read failed): no age, as nothing was ever read (0 would read as 1970).
+      const age = sn && (sn.updatedAt || sn.fetchedAt) ? Age(`mr-${k}-age`, ago(sn.updatedAt || sn.fetchedAt)) : null
       // The age rides with the pills, so a narrow pane puts them on one line under the title; a block too wide even
       // there wraps inside itself rather than run past the edge.
       const pill = sn ? (
@@ -112,7 +113,13 @@ export function mrsCard(cx: Cx) {
             )}
           </Box>,
           // Not read yet (just found, or put back from the transcript after a reload): say so, not a bare row.
-          !sn ? T(`mr-${k}-rd`, 'reading…', { size: 'footnote', color: 'subtle' }) : fresh ? T(`mr-${k}-fr`, fresh === 'failed' ? 'unavailable' : `read ${ago(sn!.fetchedAt)} ago`, { size: 'footnote', color: 'subtle' }) : pill,
+          !sn ? T(`mr-${k}-rd`, 'reading…', { size: 'footnote', color: 'subtle' }) : fresh === 'failed' ? (
+            // A press hands Claude the error and where to look, to find out why.
+            <Button key={`mr-${k}-un`} plain hover={LOOK.noChip} onPress={(p: any) => cx.act.ask(`mr-debug:${k}`, 'Why is it unavailable', mrDebugPrompt(sn!.url || url, sn!.error ?? ''))(p)}>
+              <Text key={`mr-${k}-unt`} size="footnote" color="subtle">unavailable </Text>
+              {cx.term ? cx.Press('why ›') : <Text key={`mr-${k}-why`} size="footnote">why ›</Text>}
+            </Button>
+          ) : fresh ? T(`mr-${k}-fr`, `read ${ago(sn!.fetchedAt)} ago`, { size: 'footnote', color: 'subtle' }) : pill,
           fresh ? age : null,
         ], { pad: 3, wrap: true }),
       )
