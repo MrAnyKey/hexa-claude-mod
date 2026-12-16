@@ -14,6 +14,11 @@ import { tileReset } from '../shared/band'
 import { glyphOf } from './glyphs'
 import { afterMeeting, hhmm, hidesTitles, isAmber, meetingsOf, nextMeeting, titleOf } from '../ext/core/meet/meetings'
 import type { Meeting } from '../ext/core/meet/meetings'
+import { sayPressOf, updateLine } from '../shared/update-flow'
+import { notesUrl } from '../shared/report'
+import type { UpdatePress } from '../shared/update-flow'
+// An update's mark: an arrow up out of a ring, in the grey of the other marks (the terminal draws its glyph).
+const UPDATE_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16"><g fill="none" stroke="#a0a0a0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M8 11V5M5.5 7.5 8 5l2.5 2.5"/></g></svg>'
 
 const FONT = "'Segoe UI',-apple-system,system-ui,sans-serif"
 
@@ -66,12 +71,14 @@ export function nowCard(cx: Cx) {
         : null
   let prodDialog: any = null
   // The press on the green offer: the line under the tiles and her green cloud about a version run the same thing.
-  const updatePress = () => (dw ? cx.act.toast('Demo: nothing is updated') : cx.live.newer || cx.live.updateStep === 'installed' ? cx.act.reload() : cx.act.update())
-  // A press on what she says: a version's offer runs it; a command she names is copied.
-  const offerSaid = (sp: { text: string; tone: string } | null) => !!sp && sp.tone === 'green' && /^Hexa \S+ is /.test(sp.text) && !!(cx.world.update || cx.live.newer)
+  const upd = { newer: dw ? '' : cx.live.newer, update: cx.world.update, updating: cx.world.updating, step: cx.world.updateStep }
+  const run = (p: UpdatePress | '') => (dw ? cx.act.toast('Demo: nothing is updated') : p === 'reload' ? cx.act.reload() : p ? cx.act.update() : undefined)
+  const updatePress = () => run(updateLine(upd)?.press ?? '')
+  // A press on what she says: about a version, what the line's press does (update or reload); a command she names is copied.
+  const offerSaid = (sp: { text: string; tone: string } | null) => !!sp && sp.tone === 'green' && !!sayPressOf(sp.text, upd)
   const sayPress = (sp: { text: string; tone: string; copy?: string }) => (press: any) => {
     if (sp.copy) cx.act.copy(sp.copy)(press)
-    if (offerSaid(sp)) updatePress()
+    if (offerSaid(sp)) run(sayPressOf(sp.text, upd))
   }
   if (speaking && Svg) {
     // Cloud under the tiles, tail up to the avatar; it takes its own place, so it covers nothing.
@@ -304,50 +311,52 @@ export function nowCard(cx: Cx) {
         </Box>,
       )
   }
-  // A newer mod on disk: below the tiles and her picture; one press reloads it.
-  const newer = dw ? '' : cx.live.newer
-  const update = cx.world.update
   // A line in its colour and its press as one plain word after it: the desktop drops the colour of a Button's label,
-  // so a pressable green line would draw white.
+  // so a pressable green line would draw white. Body size, as the button's own: a footnote line sat higher than the word.
   const said = (key: string, text: string, color: string, act?: { label: string; press: (p?: any) => any }) => (
     <Box key={`${key}-l`} flexDirection="row" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
-      <Box key={`${key}-x`} flexShrink={1} minWidth={0}><Text size="footnote" color={color as any} wrap="truncate-end">{text}</Text></Box>
+      <Box key={`${key}-x`} flexShrink={1} minWidth={0}><Text color={color as any} wrap="truncate-end">{text}</Text></Box>
       {act ? <Button key={`${key}-b`} plain hover={LOOK.noChip} onPress={act.press}>{cx.Press(act.label)}</Button> : null}
     </Box>
   )
-  if (newer)
+  // A newer version (update.ts, or on disk): one line in its state's words and one press (shared/update-flow.ts); once
+  // installed, /reload-plugins waits in the prompt box for the person's Enter. In the demo a press updates nothing.
+  const line = updateLine(upd)
+  if (line)
     nowRows.push(
-      Row('now-new', [cx.Glyph('now-new-g', 'update'), said('now-new', `Hexa ${newer} is ready`, 'success', { label: 'reload', press: cx.act.reload })], { hover: false }),
-    )
-  // A newer version in its marketplace (update.ts): one press puts it in, its step in the line, and once installed
-  // /reload-plugins waits in the prompt box for the person's Enter.
-  else if (update) {
-    const step = cx.world.updateStep
-    nowRows.push(
-      Row('now-upd', [
-        cx.Glyph('now-upd-g', 'update'),
-        cx.world.updating ? (
-          <Box key="now-upd-i" flexDirection="row" alignItems="center" columnGap={1}>
-            {cx.Spin('now-upd-s', V7_SPIN, 'updating')}
-            <Text size="footnote" color="inactive">{`Updating Hexa to ${update} · installing…`}</Text>
+      Row(line.key, [
+        Col(`${line.key}-m`, 2, S(`${line.key}-g`, UPDATE_ICON, 14, 14, 'update')),
+        line.spin ? (
+          <Box key={`${line.key}-i`} flexDirection="row" alignItems="center" columnGap={1}>
+            {cx.Spin(`${line.key}-s`, V7_SPIN, 'updating')}
+            <Text color="inactive">{line.text}</Text>
           </Box>
-        ) : step === 'installed' ? (
-          said('now-upd-r', `Hexa ${update} installed · press Enter to reload`, 'success', { label: 'reload', press: cx.act.reload })
-        ) : step.startsWith('failed') ? (
-          said('now-upd', `Hexa ${update} update failed · ${step.slice(8, 80)}`, 'warning', { label: 'try again', press: updatePress })
         ) : (
-          // In the demo the line is only shown: a press updates nothing.
-          said('now-upd', `Hexa ${update} available`, 'success', { label: 'update', press: updatePress })
+          said(line.key, line.text, line.tone, line.press ? { label: line.press, press: () => run(line.press!) } : undefined)
         ),
       ], { hover: false }),
     )
-  }
+  // After a reload into a newer version, for a day (config/whats-new.ts): a link to its release notes; × closes it.
+  // in the demo, a scenario's own line or none: the session's never shows in a recording
+  const wn = line ? undefined : dw ? dw.whatsNew : cx.live.whatsNew
+  if (wn)
+    nowRows.push(
+      Row('now-whats', [
+        Col('now-whats-m', 2, S('now-whats-g', UPDATE_ICON, 14, 14, 'update')),
+        <Box key="now-whats-l" flexDirection="row" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
+          <Box key="now-whats-x0" flexShrink={1} minWidth={0}><Text color="success" wrap="truncate-end">{`Now on Hexa ${wn.to}`}</Text></Box>
+          <Link key="now-whats-a" href={notesUrl(wn.to)} label="what's new" />
+        </Box>,
+        <Box key="now-whats-sp" flexGrow={1} />,
+        <Button key="now-whats-x" plain dimColor hover={LOOK.noChip} onPress={cx.act.whatsNewDone}>×</Button>,
+      ], { hover: false }),
+    )
   // What she says while Anime extras are off: one line in her tone, a press where it does something.
   // Her words about a version repeat the Now card's own update row (live in the promo's frames: two near-identical
   // green lines with Anime extras off): the row stays, her line goes; its press already puts /reload-plugins in the box.
-  if (saying && !((newer || update) && /^Hexa \S+ /.test(saying.text))) {
+  if (saying && !(line && /^Hexa \S+ /.test(saying.text))) {
     const tone = saying.tone === 'red' ? 'error' : saying.tone === 'amber' ? 'warning' : saying.tone === 'green' ? 'success' : 'subtle'
-    const act = offerSaid(saying) ? { label: 'update', press: sayPress(saying) } : saying.copy ? { label: 'copy', press: sayPress(saying) } : undefined
+    const act = offerSaid(saying) ? { label: sayPressOf(saying.text, upd), press: sayPress(saying) } : saying.copy ? { label: 'copy', press: sayPress(saying) } : undefined
     nowRows.push(Row('now-say', [said('now-say', `${saying.text}${saying.sub ? ` · ${saying.sub}` : ''}`, tone, act)], { hover: false }))
   }
   if (pl.length && Svg && !freshAsk) {
@@ -391,7 +400,8 @@ export function nowCard(cx: Cx) {
       role ? Col(`${key}-pc`, 5, role) : null,
       Flex(`${key}-f`, T(`${key}-t`, `${hhmm(m.start!)} ${titleOf(m, hide)}`, { size: 'footnote', color: amber ? 'warning' : 'inactive' })),
       T(`${key}-w`, when, { size: 'footnote', color: amber ? 'warning' : 'subtle', tabular: true }),
-      m.join ? <Link key={`${key}-j`} href={m.join} label="Join" /> : null,
+      // on the desktop at the line's own size, so Join sits on its baseline (the terminal's link is a press)
+      m.join ? (cx.term ? <Link key={`${key}-j`} href={m.join} label="Join" /> : <Link key={`${key}-j`} href={m.join} label="Join"><Text size="footnote">Join</Text></Link>) : null,
     ], { hover: false })
   }
   if (next && next.start !== undefined) nowRows.push(meetRow('now-next', next, false))

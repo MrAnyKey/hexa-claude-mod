@@ -13,7 +13,7 @@ export const CARD_LIST = {
   usage: 'Usage: cost, cache, tokens',
   links: 'Links',
   status: 'Status: connectors and CLI logins',
-  feedback: 'Feedback: report a bug or request a feature',
+  feedback: 'Hexa: what is new in this version, and feedback (a bug or a feature)',
   settings: 'Settings',
 } as const
 

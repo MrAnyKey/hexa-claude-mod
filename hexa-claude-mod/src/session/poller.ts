@@ -20,6 +20,7 @@ import { mrDue } from '../shared/view'
 import { fetchCommitPipe, fetchMr, lastRead, retryAt } from '../work/requests'
 import { askSiteAgain, fetchTicket } from '../ext/core/trackers/atlassian/jira'
 import { checkUpdate } from '../config/update'
+import { readyWords } from '../shared/update-flow'
 import { noteTitleFromTranscript } from './title'
 import { fetchUsageReport, refreshCost } from '../account/usage'
 
@@ -141,7 +142,11 @@ const TASKS: Task[] = [
 function run($: any, name: TaskName, info: any, force = false): Promise<unknown> {
   switch (name) {
     case 'clock': return pollClock($)
-    case 'newer': return checkNewer($, force).then(v => (v ? say($, `Hexa ${v} is ready`, 'reload to run it', 'green') : undefined))
+    // a version this Hexa put in itself was said when it went in (update.ts): not news a second time
+    case 'newer': return checkNewer($, force).then(async v => {
+      const w = v ? readyWords(v, await readLive($).then(l => ({ update: l.update, step: l.updateStep ?? '' }))) : null
+      return w ? say($, w.text, w.sub, 'green') : undefined
+    })
     case 'sleep': return checkSleep($)
     case 'title': return noteTitleFromTranscript($, info)
     case 'jobs': return pollJobs($, info)

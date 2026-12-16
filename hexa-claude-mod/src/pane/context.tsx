@@ -3,6 +3,7 @@ import { workItems } from '../shared/view'
 import { ACTIVE } from '../shared/constants'
 import { updateFold, updateTab } from '../engine/state'
 import { askClaude, askClose, resetLayout, copyText, greet, openAgent, openSession, openUrl, reloadMod, toast } from './actions'
+import { doneWhatsNew } from '../config/whats-new'
 import { refreshNow } from '../session/session'
 import { applyUpdate } from '../config/update'
 import { switchChannel } from '../config/channel'
@@ -83,6 +84,8 @@ export async function paneContext($: any, e: any, read?: World) {
     copy: (text: string) => (press: any) => (demo ? toast($, `In a real session this copies ${text}.`) : copyText($, text, press?.surface)),
     ask: (key: string, title: string, text: string) => (press: any) =>
       demo ? toast($, `In a real session this puts a prompt for "${title}" into the prompt box.`) : askClaude($, key, title, text, press?.surface),
+    // What's new after an update (config/whats-new.ts): × closes the line (its link only opens the notes).
+    whatsNewDone: () => (demo ? toast($, 'Demo: nothing is changed') : doneWhatsNew($)),
   }
   // On the terminal a link is a press that opens it: a terminal that draws no hyperlinks printed the address after it.
   const TermLink = (p: any) => (

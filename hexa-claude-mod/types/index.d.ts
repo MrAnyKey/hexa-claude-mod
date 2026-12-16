@@ -224,6 +224,9 @@ export type SpLive = {
   channel?: string
   // The OS and Claude Code's version, read once a load, for a report's form (shared/report.ts).
   system?: { os: string; cc: string }
+  // A load into a newer version than this account last ran: the Now card offers What's new in `to` for
+  // a day after `at` (config/whats-new.ts).
+  whatsNew?: { from: string; to: string; at: number }
 }
 export type SpKid = { id: string; title: string; local?: string; state: 'working' | 'waiting' | 'idle'; tool?: string; kind?: string; toolAt?: number; report?: string; at?: number; usage?: SpTokens; subsUsd?: number; plan?: { done: number; total: number }; prompt?: number }
 // A subagent of this session: what the engine lists for it, the tool it is on, and when it ended.

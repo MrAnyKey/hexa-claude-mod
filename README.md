@@ -77,7 +77,10 @@ are the default ones.
   it too: a green "now" pill on the running one and an outlined grey "next" pill on the one after, to know where to go (while the layout holds the Meetings card).
 - **AWS and kube** — the AWS profile and role, or the kube context and namespace, the session uses now.
 - **Warning pill** — DANGER, CAUTION or PROD by the title ([Prod and risky actions](#prod-and-risky-actions)).
-- **Updates** — a newer Hexa on its marketplace (checked every 30 minutes): one press puts it in, then Enter reloads.
+- **What's new** — after a reload into a newer version, for a day: "Now on Hexa X · what's new" opens its release notes
+  (× closes it).
+- **Updates** — a newer Hexa on its marketplace (checked every 30 minutes): "Hexa X is out · update", one press puts it in,
+  then "Hexa X installed · reload". With Update automatically on it goes in by itself, nothing offered.
 
 ### The cards
 
@@ -119,8 +122,8 @@ are the default ones.
 - **Links** (More) — every other page the session opened, each with its service's mark and a short name.
 - **Status** (More) — the connectors and CLI logins in use, by the session or by Hexa reading a card through them
   (Atlassian, GitLab, Slack, Datadog, AWS, `glab`, `gh`, your calendar); while one is down the card opens by itself (unless you closed it), with "why ›" to ask Claude why.
-- **Feedback** (More) — Report a bug, Request a feature: the site's form, opened with your Hexa version, OS, Claude Code
-  version and pane filled in.
+- **Hexa** (More, last) — What's new (this version's release notes), Report a bug, Request a feature: the site's form,
+  opened with your Hexa version, OS, Claude Code version and pane filled in.
 - **Settings** (More) — every switch below, per account: the pane, Anime extras and her speech, the progress band, the
   Hexa button, the channel (Stable or Dev), Update automatically, the layout, Hide meeting titles, the pane theme,
   avatar art, and in a terminal Nerd Font icons and the avatar's size.
@@ -131,9 +134,9 @@ are the default ones.
 
 - **Tabs** — under the Now card; a tab you are not on shows a count and a red dot when one of its cards needs a fix.
 - **Default** — Work (Agents & sessions, Work in progress, Creative apps, Merge requests, Jira, Docs, Slack,
-  Meetings), Usage, More (Links, Status, Feedback, Settings).
+  Meetings), Usage, More (Links, Status, Settings, Hexa).
 - **Your own** — `~/.hexa/config/layout.json`: up to six tabs, their labels and cards in order; a card in no tab is
-  hidden, Settings always stays. Edit it by hand or ask in the chat ("move Jira to More"); a broken file keeps the last
+  hidden, Settings always stays. Edit it by hand or ask in the chat, naming Hexa ("in Hexa, move the Jira card to More"); a broken file keeps the last
   good layout. Settings → Layout: Default or Custom (your own is kept while Default shows); Reset (a second press) or
   `/hexa layout reset` writes the default over it
   ([docs/configuration.md](docs/configuration.md#the-layout-tabs-and-cards)).

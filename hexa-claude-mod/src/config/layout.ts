@@ -19,7 +19,7 @@ export const DEFAULT_LAYOUT: SpLayout = {
   tabs: [
     { id: 'work', label: 'Work', cards: ['agents', 'pipeline', 'creative', 'mrs', 'jira', 'docs', 'slack', 'meetings'] },
     { id: 'usage', label: 'Usage', cards: ['usage'] },
-    { id: 'more', label: 'More', cards: ['links', 'status', 'feedback', 'settings'] },
+    { id: 'more', label: 'More', cards: ['links', 'status', 'settings', 'feedback'] },
   ],
 }
 
@@ -194,7 +194,7 @@ export function layoutReport(k: Kept): string {
     '',
     ...(k.problems.length ? [`Fixed in the file: ${k.problems.join('; ')}`] : []),
     `Cards: ${Object.keys(CARDS).join(', ')}.`,
-    `Now: ${!hasOwn(k) ? 'the default' : OPT.layoutChoice === 'default' ? 'the default; your own is kept (Settings → Layout → Custom)' : 'your own'}. Edit the file, or ask in the chat (for example "move Jira to More"); /hexa layout reset goes back to the default.`,
+    `Now: ${!hasOwn(k) ? 'the default' : OPT.layoutChoice === 'default' ? 'the default; your own is kept (Settings → Layout → Custom)' : 'your own'}. Edit the file, or ask in the chat naming Hexa (for example "in Hexa, move the Jira card to More"); /hexa layout reset goes back to the default.`,
   ].join('\n')
 }
 

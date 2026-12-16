@@ -80,7 +80,7 @@ export function liveAtLoad<L extends { version: string; newer: string; update: s
   return l.version === version && !l.newer && update === l.update && !l.updating && !l.refreshing ? l : { ...l, version, newer: '', update, updating: false, refreshing: false }
 }
 
-// A newer mod on disk than the one this session runs: the pane says "Hexa X is ready · reload". Hexa never runs the
+// A newer mod on disk than the one this session runs: the pane says "Hexa X is ready · reload" (unless Hexa put X in itself: shared/update-flow.ts). Hexa never runs the
 // reload itself: the engine refuses a mod's reload-plugins in a desktop session and writes every refused try into the
 // chat. Looked at every NEWER_MS from the tick, and by ↻.
 //
