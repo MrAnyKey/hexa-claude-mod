@@ -70,7 +70,10 @@ export const mcpUseOf = (tool: string) => (tool.startsWith('mcp__') ? EXTS.find(
 export const connectorsIn = (names: string[]) =>
   EXTS.filter(e => e.connector && names.some(n => n.startsWith('mcp__') && e.connector!.sign.test(n))).map(e => e.connector!.name)
 // What an MCP call says the session works on: the first extension that owns the call.
-export const mcpNotes = (tool: string, input: any): boolean => tool.startsWith('mcp__') && EXTS.some(e => e.notes?.(tool, input))
+// A call whose answer is applied once the read-back has written what it found: a document's, a meeting's, and a forge
+// MCP call on one request (its title and state).
+export const mcpNotes = (tool: string, input: any): boolean =>
+  tool.startsWith('mcp__') && (EXTS.some(e => e.notes?.(tool, input)) || mcpPullsByNumber(tool, input).length > 0)
 export const mcpSays = (tool: string, input: any): Said[] => (tool.startsWith('mcp__') ? (first(e => e.says?.(tool, input)) ?? []) : [])
 
 // MCP tools that write to a place others share: a message, an issue, a request or a page. Read tools are fine; the

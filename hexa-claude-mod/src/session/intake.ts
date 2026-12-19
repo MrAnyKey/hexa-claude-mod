@@ -3,7 +3,7 @@ import { MAX_LINKS, MAX_TICKETS } from '../shared/constants'
 import { readBytes, readTail } from '../engine/io'
 import { readLinks, readSnapshots, readTicketOrder, updateLinks, updateTargets, updateTicketOrder } from '../engine/state'
 import { keyOf } from '../ext/core/git/refs'
-import { addMrs, capMrs, snapshotsFromCache } from '../work/requests'
+import { addMrs, capMrs, noteRequests, snapshotsFromCache } from '../work/requests'
 import { addTickets } from '../ext/core/trackers/atlassian/jira'
 import { isService } from '../ext'
 import { bareRequestNumbers, callSays, requestsAnswered } from '../shared/calls'
@@ -50,7 +50,8 @@ export function noteCall($: any, tool: string, input: any, result: any, error = 
     const bare = bareRequestNumbers(tool, input)
     if (bare.length) {
       const got = requestsAnswered(bare, JSON.stringify(result ?? ''))
-      if (got) intake($, got, 'action').catch(() => {})
+      // Its title and state follow once it is among the requests (a forge Hexa reads nothing from).
+      ;(got ? intake($, got, 'action') : Promise.resolve()).then(() => noteRequests($, { tool, input, result, error })).catch(() => {})
     }
     doc = noteDoc($, { tool, input, result, error }).catch(() => {})
     noteEvent($, { tool, result, error }).catch(() => {})
@@ -113,6 +114,7 @@ export async function rescanTranscript($: any) {
     for (const c of docs) {
       await noteDoc($, c)
       await noteEvent($, c)
+      await noteRequests($, c)
     }
     return
   }
@@ -136,6 +138,7 @@ export async function rescanTranscript($: any) {
   for (const c of docs) {
     await noteDoc($, c)
     await noteEvent($, c)
+    await noteRequests($, c)
   }
   for (const l of links) enrichLink($, l)
   // A ticket can also come from a request's title or branch.

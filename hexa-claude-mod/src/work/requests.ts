@@ -5,7 +5,8 @@ import { say, setMood } from '../ui/avatar'
 import { ACTIVE, KEY_RE, MAX_MRS } from '../shared/constants'
 import { run } from '../engine/io'
 import { firstLine } from '../shared/text'
-import { readCommitPipe, readSnapshots, updateCommitPipe, updateMade, updateSnapshots, updateTargets } from '../engine/state'
+import { readCommitPipe, readSnapshots, readTargets, updateCommitPipe, updateMade, updateSnapshots, updateTargets } from '../engine/state'
+import { answeredRequests } from '../shared/calls'
 import { commitUrl, forgeOf, forgeOfHost, keyOf, prUrl, refOf } from '../ext/core/git/refs'
 import { readerOf } from '../engine/exec'
 import { forgeById } from '../ext/core/git/forges'
@@ -104,6 +105,36 @@ export async function addMrs($: any, found: MrTarget[]) {
   })
   await snapshotsFromCache($, found, snaps)
   await Promise.all(found.map(t => fetchMr($, t)))
+}
+
+// A request on a forge Hexa reads nothing from (Forgejo, Gitea) takes its title and state from the forge MCP call that
+// acted on it, once it is among the session's requests: a merged one leaves Open. A forge Hexa reads keeps its reads.
+export async function noteRequests($: any, call: { tool: string; input: any; result: unknown; error?: boolean; at?: number }) {
+  const said = answeredRequests(call.tool, call.input, call.result, call.error)
+  if (!said.length) return
+  const list = await readTargets($)
+  const byUrl = (u: string) => mrTargets([u])[0]
+  for (const a of said) {
+    const at = a.url ? byUrl(a.url) : undefined
+    const t = list.find(x => (at ? keyOf(x) === keyOf(at) : x.iid === a.iid && x.project.toLowerCase() === a.project!.toLowerCase()))
+    if (!t || forgeById(forgeOf(t))?.readable) continue
+    const k = keyOf(t)
+    await updateSnapshots($, all => {
+      const was = all[k]
+      const state = a.state ?? was?.state ?? 'opened'
+      // When the call ran: the transcript's time on a read-back, now when it is live.
+      const at = call.at ?? Date.now()
+      const snap: MrSnapshot = {
+        ...(was ?? { mergeStatus: '', pipelineStatus: '', pipelineUrl: '', jobs: [], atlantis: null, threads: [], fetchedAt: 0 }),
+        title: a.title ?? was?.title ?? '',
+        state,
+        url: a.url ?? was?.url ?? prUrl(t),
+        updatedAt: at,
+        ...(state === 'merged' && !was?.mergedAt ? { mergedAt: at } : {}),
+      }
+      return { ...all, [k]: snap }
+    })
+  }
 }
 
 // At most MAX_MRS: over the cap, merged and closed requests go first (the oldest), so an open one is never pushed out.

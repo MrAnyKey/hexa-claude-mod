@@ -49,7 +49,11 @@ export function mrsCard(cx: Cx) {
             {Wide(`hr-${k}-s`, ruleSvg(), 8, 'divider')}
           </Box>,
         )
+      // A forge Hexa reads nothing from (Forgejo, Gitea) knows a request's title and state from the session's own
+      // calls alone: no pills, no age, no "reading…".
+      const reads = !!forgeById(forgeOf(t))?.readable
       const sn = snaps[k]
+      const rs = reads ? sn : undefined
       const bid = gr.id
       const url = sn?.url || prUrl(t)
       const ok = sn?.jobs.filter(j => j.status === 'success').length ?? 0
@@ -63,7 +67,7 @@ export function mrsCard(cx: Cx) {
       // Required approvals count only eligible approvers: GitLab's approvals_left says how many remain.
       const apOwed = ap && ap.required > 0 && ap.left > 0
       const apText = apOwed ? `${Math.max(0, ap.required - ap.left)}/${ap.required}` : ''
-      const apPill = !sn ? null : IconPill(`p-${k}-ap`, 'approve', apText, apOwed ? 'amber' : 'green')
+      const apPill = !rs ? null : IconPill(`p-${k}-ap`, 'approve', apText, apOwed ? 'amber' : 'green')
       const ms = sn?.mergeStatus ?? ''
       const MERGE: Record<string, [string, string]> = { mergeable: ['mergeable', 'green'], conflict: ['conflict', 'red'], need_rebase: ['needs rebase', 'amber'], draft_status: ['draft', 'grey'], blocked_status: ['blocked', 'red'], requested_changes: ['changes requested', 'red'] }
       // Ready means mergeable and Waiting means not yet: say only what's out of the ordinary.
@@ -71,7 +75,7 @@ export function mrsCard(cx: Cx) {
       if (mp) facts.push(Pill(`p-${k}-m`, mp[0], mp[1]))
       const total = sn ? Math.max(sn.threadsTotal ?? 0, sn.threads.length) : 0
       const cmText = sn?.threads.length ? `${total - sn.threads.length}/${total}` : ''
-      const cmPill = !sn ? null : IconPill(`p-${k}-t`, 'comment', cmText, cmText ? 'amber' : 'green')
+      const cmPill = !rs ? null : IconPill(`p-${k}-t`, 'comment', cmText, cmText ? 'amber' : 'green')
       // Fixed slots so the icons line up in columns down the card; state pills sit left of them. A slot is never
       // narrower than its own pill (a count such as 10/12 is wider than the column), and in a narrow pane (a VS Code
       // panel of 42 cells) it is just its pill: the columns give way, no pill lies over another.
@@ -82,10 +86,10 @@ export function mrsCard(cx: Cx) {
         </Box>
       )
       // Never read (its first read failed): no age, as nothing was ever read (0 would read as 1970).
-      const age = sn && (sn.updatedAt || sn.fetchedAt) ? Age(`mr-${k}-age`, ago(sn.updatedAt || sn.fetchedAt)) : null
+      const age = rs && (rs.updatedAt || rs.fetchedAt) ? Age(`mr-${k}-age`, ago(rs.updatedAt || rs.fetchedAt)) : null
       // The age rides with the pills, so a narrow pane puts them on one line under the title; a block too wide even
       // there wraps inside itself rather than run past the edge.
-      const pill = sn ? (
+      const pill = rs ? (
         <Box key={`p-${k}`} {...BOX.fixedRow} flexShrink={1} minWidth={0} flexWrap="wrap" rowGap={LOOK.air}>
           {facts}
           {slot(`p-${k}-s1`, apPill, iconPillSrc('approve', apText, 'amber').w)}
@@ -94,7 +98,7 @@ export function mrsCard(cx: Cx) {
         </Box>
       ) : null
       // One line per MR; pressing its repo or title opens the pipeline and every job under it.
-      const fresh = sn ? freshness(sn.fetchedAt, mrDue(sn), !!sn.error) : null
+      const fresh = rs ? freshness(rs.fetchedAt, mrDue(rs), !!rs.error) : null
       // A request that could not be read shows a grey circle, never the last status as if it were current.
       const pst = fresh === 'failed' ? 'none' : sn?.jobs.length ? (ACTIVE.test(sn.pipelineStatus) && sn.pipelineStatus !== 'pending' ? 'running' : sn.pipelineStatus) : ''
       const open = isOpen(`mrjobs-${k}`)
@@ -113,8 +117,7 @@ export function mrsCard(cx: Cx) {
             )}
           </Box>,
           // Not read yet (just found, or put back from the transcript after a reload): say so, not a bare row.
-          // A forge Hexa reads nothing from (Forgejo, Gitea) shows by its link alone.
-          !sn ? (forgeById(forgeOf(t))?.readable ? T(`mr-${k}-rd`, 'reading…', { size: 'footnote', color: 'subtle' }) : null) : fresh === 'failed' ? (
+          !reads ? null : !sn ? T(`mr-${k}-rd`, 'reading…', { size: 'footnote', color: 'subtle' }) : fresh === 'failed' ? (
             // A press hands Claude the error and where to look, to find out why.
             <Button key={`mr-${k}-un`} plain hover={LOOK.noChip} onPress={(p: any) => cx.act.ask(`mr-debug:${k}`, 'Why is it unavailable', mrDebugPrompt(sn!.url || url, sn!.error ?? ''))(p)}>
               <Text key={`mr-${k}-unt`} size="footnote" color="subtle">unavailable </Text>
