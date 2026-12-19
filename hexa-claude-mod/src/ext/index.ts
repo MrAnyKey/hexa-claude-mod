@@ -13,6 +13,7 @@ import { slack } from './core/chats/slack/ext'
 import type { Ext, Risk, Said, StepArgs } from './types'
 import { CUSTOM } from './custom/index'
 import { addForge } from './core/git/forges'
+import { mcpPullsByNumber } from './core/git/forge'
 
 export type { Ext, Risk, Said, StepArgs } from './types'
 
@@ -112,8 +113,10 @@ export function bareRequestNumbersIn(steps: ShellStep[]): string[] {
   }
   return out
 }
-// The requests an MCP call names by project and number alone, as `group/project!12`.
-export const mcpRequestsByNumber = (tool: string, input: any): string[] => (tool.startsWith('mcp__') ? (first(e => e.saysByNumber?.(tool, input)) ?? []) : [])
+// The requests an MCP call names by project and number alone, as `group/project!12`: an extension's, else a forge MCP's
+// pull request by owner and repository.
+export const mcpRequestsByNumber = (tool: string, input: any): string[] =>
+  tool.startsWith('mcp__') ? (first(e => e.saysByNumber?.(tool, input)) ?? mcpPullsByNumber(tool, input)) : []
 export const extStepRisk = (prog: string, s: StepArgs): Risk | null => first(e => e.risk?.(prog, s)) ?? null
 
 export const mcpBadge = (tool: string) => first(e => e.mcpBadge?.(tool))

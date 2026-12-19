@@ -61,6 +61,18 @@ export function mcpRequestsByNumber(tool: string, input: any): string[] {
   return t && !/gitlab_com/i.test(tool) && !urlsIn(JSON.stringify(input ?? {})).some(isPrUrl) ? [`${t.project}!${t.iid}`] : []
 }
 
+// A forge MCP call on a pull request by owner and repository (a Forgejo's or Gitea's, a GitHub connector's), as
+// `owner/repo!7`, or `owner/repo!*` for one that opens a request: its answer names the request, on its own host.
+export function mcpPullsByNumber(tool: string, input: any): string[] {
+  const own = tool.split('__').pop() ?? ''
+  const owner = String(input?.owner ?? '')
+  const repo = String(input?.repo ?? '')
+  if (!/pull_?request/i.test(own) || !/^[\w.-]+$/.test(owner) || !/^[\w.-]+$/.test(repo)) return []
+  const n = String(input?.index ?? input?.pull_number ?? input?.pullNumber ?? input?.number ?? '')
+  if (/^\d+$/.test(n)) return [`${owner}/${repo}!${n}`]
+  return /^create_pull_?request$/i.test(own) ? [`${owner}/${repo}!*`] : []
+}
+
 // A forge CLI's login, for the Status card; none where `optional` and the CLI is not installed.
 export async function cliLogin(r: Reader, cli: 'glab' | 'gh', host: string, who: RegExp, optional = false) {
   const ran = await r.run([cli, 'auth', 'status', '--hostname', host])

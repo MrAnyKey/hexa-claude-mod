@@ -113,7 +113,8 @@ export function mrsCard(cx: Cx) {
             )}
           </Box>,
           // Not read yet (just found, or put back from the transcript after a reload): say so, not a bare row.
-          !sn ? T(`mr-${k}-rd`, 'reading…', { size: 'footnote', color: 'subtle' }) : fresh === 'failed' ? (
+          // A forge Hexa reads nothing from (Forgejo, Gitea) shows by its link alone.
+          !sn ? (forgeById(forgeOf(t))?.readable ? T(`mr-${k}-rd`, 'reading…', { size: 'footnote', color: 'subtle' }) : null) : fresh === 'failed' ? (
             // A press hands Claude the error and where to look, to find out why.
             <Button key={`mr-${k}-un`} plain hover={LOOK.noChip} onPress={(p: any) => cx.act.ask(`mr-debug:${k}`, 'Why is it unavailable', mrDebugPrompt(sn!.url || url, sn!.error ?? ''))(p)}>
               <Text key={`mr-${k}-unt`} size="footnote" color="subtle">unavailable </Text>
