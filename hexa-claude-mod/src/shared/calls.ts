@@ -37,11 +37,15 @@ export function bareRequestNumbers(tool: string, input: any): string[] {
 }
 export function requestsAnswered(numbers: string[], output: string): string {
   const named = numbers.map(k => (k.includes('!') ? { project: k.slice(0, k.lastIndexOf('!')), n: k.slice(k.lastIndexOf('!') + 1) } : { project: '', n: k }))
+  // The URLs an answer gives as its own (`web_url`, `html_url`), not ones its text links to.
+  const own = new Set([...output.matchAll(/(?:web_url|html_url)[\\"]*\s*:\s*[\\"]*(https?:\/\/[^"\\\s]+)/g)].map(m => m[1]))
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const said = (u: string, project: string, n: string) =>
-    project
+    project === '~'
+      ? own.has(u) && new RegExp(`/(merge_requests|pull|pulls)/${n === '*' ? '\\d+' : n}(?![0-9])`).test(u)
+      : project
       ? new RegExp(`^https?://[^/?#]+(/[^?#]*)?/${esc(project)}/(-/)?(merge_requests|pull|pulls)/${n === '*' ? '\\d+' : n}(?=$|[/?#])`, 'i').test(u)
-      : new RegExp(`/(merge_requests|pull|pulls)/${n}(?![0-9])`).test(u)
+      : new RegExp(`/(merge_requests|pull|pulls)/${n === '*' ? '\\d+' : n}(?![0-9])`).test(u)
   const hits = urlsIn(output).filter(u => isPrUrl(u) && named.some(({ project, n }) => said(u, project, n)))
   return [...new Set(hits)].join(' ')
 }

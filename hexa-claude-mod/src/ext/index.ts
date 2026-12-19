@@ -113,10 +113,10 @@ export function bareRequestNumbersIn(steps: ShellStep[]): string[] {
   }
   return out
 }
-// The requests an MCP call names by project and number alone, as `group/project!12`: an extension's, else a forge MCP's
-// pull request by owner and repository.
+// The requests an MCP call names by project and number alone, as `group/project!12`: an extension's, and any forge MCP
+// server's request by what its tool does, whatever the server is called.
 export const mcpRequestsByNumber = (tool: string, input: any): string[] =>
-  tool.startsWith('mcp__') ? (first(e => e.saysByNumber?.(tool, input)) ?? mcpPullsByNumber(tool, input)) : []
+  tool.startsWith('mcp__') ? [...new Set([...(first(e => e.saysByNumber?.(tool, input)) ?? []), ...mcpPullsByNumber(tool, input)])] : []
 export const extStepRisk = (prog: string, s: StepArgs): Risk | null => first(e => e.risk?.(prog, s)) ?? null
 
 export const mcpBadge = (tool: string) => first(e => e.mcpBadge?.(tool))

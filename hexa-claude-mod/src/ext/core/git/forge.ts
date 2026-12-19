@@ -61,16 +61,29 @@ export function mcpRequestsByNumber(tool: string, input: any): string[] {
   return t && !/gitlab_com/i.test(tool) && !urlsIn(JSON.stringify(input ?? {})).some(isPrUrl) ? [`${t.project}!${t.iid}`] : []
 }
 
-// A forge MCP call on a pull request by owner and repository (a Forgejo's or Gitea's, a GitHub connector's), as
-// `owner/repo!7`, or `owner/repo!*` for one that opens a request: its answer names the request, on its own host.
+// Any forge MCP server's call on one request, whatever the server is called (GitLab, GitHub, Forgejo, a team's own):
+// told by what the tool does (`…pull_request…`, `…merge_request…`) and what it names. Its project is a path
+// (`owner` + `repo`, `project_id`, `project`) or a GitLab project's numeric id; its number one of the names forges
+// give it; one that opens a request (`create_pull_request`, `create_merge_request`) has none yet. As `group/proj!7`
+// (`!*` for one being opened), or `~!7` where the project is a numeric id: its answer names the request, on its own
+// host (for a numeric id, only the URL the answer gives as its own, not one its description links to).
+const NUMBER_KEYS = ['index', 'pull_number', 'pullNumber', 'merge_request_iid', 'mergeRequestIid', 'mr_iid', 'iid', 'number']
 export function mcpPullsByNumber(tool: string, input: any): string[] {
   const own = tool.split('__').pop() ?? ''
-  const owner = String(input?.owner ?? '')
-  const repo = String(input?.repo ?? '')
-  if (!/pull_?request/i.test(own) || !/^[\w.-]+$/.test(owner) || !/^[\w.-]+$/.test(repo)) return []
-  const n = String(input?.index ?? input?.pull_number ?? input?.pullNumber ?? input?.number ?? '')
-  if (/^\d+$/.test(n)) return [`${owner}/${repo}!${n}`]
-  return /^create_pull_?request$/i.test(own) ? [`${owner}/${repo}!*`] : []
+  if (!/(pull|merge)_?requests?(?![a-z])/i.test(own) || /^(list|search)/i.test(own) || /_(review|comment|note|discussion)s?(_|$)/i.test(own)) return []
+  // A tool that says its host (a gitlab.com connector's) names its request itself.
+  if (/gitlab_com/i.test(tool)) return []
+  const name = (v: unknown) => (typeof v === 'string' && /^[\w.-]+$/.test(v) ? v : '')
+  const owner = name(input?.owner)
+  const raw = String(input?.project_id ?? input?.projectId ?? input?.project ?? (owner ? '' : input?.repo) ?? '')
+  const path = /%2f/i.test(raw) ? raw.replace(/%2f/gi, '/') : raw
+  const project = owner && name(input?.repo) ? `${owner}/${input.repo}` : /^[\w.-]+(\/[\w.-]+)+$/.test(path) ? path : ''
+  const numeric = !project && /^\d+$/.test(path)
+  if (!project && !numeric) return []
+  const n = String(NUMBER_KEYS.map(k => input?.[k]).find(v => v != null && v !== '') ?? '')
+  const of = project || '~'
+  if (/^\d+$/.test(n)) return [`${of}!${n}`]
+  return /^create_(pull|merge)_?request$/i.test(own) ? [`${of}!*`] : []
 }
 
 // A forge CLI's login, for the Status card; none where `optional` and the CLI is not installed.
