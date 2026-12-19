@@ -46,9 +46,12 @@ export type Ext = {
   notes?: (tool: string, input: any) => boolean
   // What an MCP call says the session works on; null when the call is not one of its own.
   says?: (tool: string, input: any) => Said[] | null
+  // Requests an MCP call names by project and number alone, as `group/project!12`: found in its answer.
+  saysByNumber?: (tool: string, input: any) => string[] | null
   // Its forge CLI (`glab`, `gh`): the requests a step of it names, and the subcommand that takes a request's number.
   cli?: string
-  cliRequests?: (args: string[]) => string[]
+  cliRequests?: (args: string[], env: Record<string, string>) => string[]
+  cliRequestsByNumber?: (args: string[], env: Record<string, string>) => string[]
   requestCmd?: string
   // What a shell step of its programs risks.
   risk?: (prog: string, s: StepArgs) => Risk | null

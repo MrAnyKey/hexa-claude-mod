@@ -4,38 +4,61 @@ import { isPrUrl } from './refs'
 import { urlsIn } from '../../../shared/urls'
 import type { Said } from '../../types'
 
-// What a step of a forge CLI (glab, gh) names: a request's URL in its arguments, `mr|pr <n> -R repo` (a repo may lead
-// with its host, `-R git.acme.io/group/project`, as both CLIs take it), and for glab
+// A host as a CLI takes it: `git.acme.io`, or a URL to it.
+const hostOf = (h: string | undefined) => (h ? h.replace(/^\w+:\/\//, '').split('/')[0] || undefined : undefined)
+
+// The requests a step of a forge CLI (glab, gh) names: a request's URL in its arguments, `mr|pr <n> -R repo` (a repo may
+// lead with its host, `-R git.acme.io/group/project`, or be its URL, as both CLIs take it), and for glab
 // `api projects/<group%2Fproject>/merge_requests/<n>/...` (a numeric project id names no path to show; the same
-// request comes by its path or URL elsewhere).
-export function cliRequestUrls(p: 'glab' | 'gh', args: string[]): string[] {
-  const urls: string[] = []
-  urls.push(...args.flatMap(a => urlsIn(a)).filter(isPrUrl))
+// request comes by its path or URL elsewhere). The host is the one the step names (`--hostname`, the repo's, or
+// GITLAB_HOST / GH_HOST set for it); gh's is github.com when none is. Where glab's host is not named, its own settings
+// choose one Hexa cannot see: `known` holds the URLs it can write, `byNumber` the rest as `group/project!12`, to be
+// found in the command's answer.
+function cliRequests(p: 'glab' | 'gh', args: string[], env: Record<string, string>) {
+  const known: string[] = args.flatMap(a => urlsIn(a)).filter(isPrUrl)
+  const byNumber: string[] = []
   const val = (...f: string[]) => {
     const k = args.findIndex(a => f.includes(a))
     return k >= 0 ? args[k + 1] : args.find(a => f.some(x => a.startsWith(`${x}=`)))?.split('=')[1]
   }
   const n = args[0] === 'mr' || args[0] === 'pr' ? args.slice(2).find(a => /^\d+$/.test(a)) : undefined
-  const given = val('-R', '--repo')
+  const given = val('-R', '--repo')?.replace(/^\w+:\/\//, '').replace(/\.git$/, '')
   const hostInRepo = given && /^[\w-]+(\.[\w-]+)+\//.test(given) ? given.split('/')[0] : undefined
   const repo = hostInRepo ? given!.slice(hostInRepo.length + 1) : given
-  const host = val('--hostname') ?? hostInRepo ?? (p === 'gh' ? 'github.com' : 'gitlab.com')
-  if (n && repo && repo.includes('/')) urls.push(p === 'gh' ? `https://${host}/${repo}/pull/${n}` : `https://${host}/${repo}/-/merge_requests/${n}`)
+  const host = hostOf(val('--hostname')) ?? hostInRepo ?? hostOf(env[p === 'gh' ? 'GH_HOST' : 'GITLAB_HOST']) ?? (p === 'gh' ? 'github.com' : undefined)
+  const add = (project: string, num: string) => {
+    if (host) known.push(p === 'gh' ? `https://${host}/${project}/pull/${num}` : `https://${host}/${project}/-/merge_requests/${num}`)
+    else byNumber.push(`${project}!${num}`)
+  }
+  if (n && repo && repo.includes('/')) add(repo, n)
   for (const a of args) {
     const m = /projects\/([^/\s"']+)\/merge_requests\/(\d+)/.exec(a)
     const project = m ? decodeURIComponent(m[1]!) : ''
-    if (m && p === 'glab' && project.includes('/')) urls.push(`https://${host}/${project}/-/merge_requests/${m[2]}`)
+    if (m && p === 'glab' && project.includes('/')) add(project, m[2]!)
   }
-  return urls
+  return { known, byNumber }
 }
+export const cliRequestUrls = (p: 'glab' | 'gh', args: string[], env: Record<string, string> = {}) => cliRequests(p, args, env).known
+export const cliRequestsByNumber = (p: 'glab' | 'gh', args: string[], env: Record<string, string> = {}) => cliRequests(p, args, env).byNumber
 
-// A forge MCP call on a request: its URL in the input, or a project and a request number.
-export function mcpRequestUrls(input: any, github: boolean): Said[] {
-  const urls = urlsIn(JSON.stringify(input ?? {})).filter(isPrUrl)
+// A forge MCP call on a request: its URL in the input, or a project and a request number. The number makes a URL only
+// where the tool says its host (GitHub's, or a gitlab.com connector's `…gitlab_com…` tools); any other GitLab MCP may
+// serve any host, so its request is found by number in its answer (`mcpRequestsByNumber`).
+const mcpTarget = (input: any) => {
   const project = String(input?.project_id ?? input?.projectId ?? input?.project ?? input?.repo ?? '')
   const iid = input?.merge_request_iid ?? input?.mergeRequestIid ?? input?.mr_iid ?? input?.pull_number ?? input?.pullNumber
-  if (project.includes('/') && /^\d+$/.test(String(iid ?? ''))) urls.push(github ? `https://github.com/${project}/pull/${iid}` : `https://gitlab.com/${project}/-/merge_requests/${iid}`)
+  return project.includes('/') && /^\d+$/.test(String(iid ?? '')) ? { project, iid: String(iid) } : null
+}
+export function mcpRequestUrls(tool: string, input: any, github: boolean): Said[] {
+  const urls = urlsIn(JSON.stringify(input ?? {})).filter(isPrUrl)
+  const t = mcpTarget(input)
+  if (t && github) urls.push(`https://github.com/${t.project}/pull/${t.iid}`)
+  else if (t && /gitlab_com/i.test(tool)) urls.push(`https://gitlab.com/${t.project}/-/merge_requests/${t.iid}`)
   return urls.length ? [{ text: urls.join(' '), from: 'action' }] : []
+}
+export function mcpRequestsByNumber(tool: string, input: any): string[] {
+  const t = mcpTarget(input)
+  return t && !/gitlab_com/i.test(tool) && !urlsIn(JSON.stringify(input ?? {})).some(isPrUrl) ? [`${t.project}!${t.iid}`] : []
 }
 
 // A forge CLI's login, for the Status card; none where `optional` and the CLI is not installed.

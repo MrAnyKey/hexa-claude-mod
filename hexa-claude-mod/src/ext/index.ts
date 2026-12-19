@@ -91,25 +91,29 @@ export function mcpRisk(tool: string, input: any, short: (t: string) => string):
 // The requests a forge CLI's steps name (`glab mr view 12 -R group/project`, `gh pr view 7 -R owner/repo`).
 export function cliRequestsIn(steps: ShellStep[]): string[] {
   const urls: string[] = []
-  for (const { prog, words } of steps) {
+  for (const { prog, words, env } of steps) {
     const e = EXTS.find(x => x.cli && x.cli === prog)
-    if (e?.cliRequests) urls.push(...e.cliRequests(words.slice(1)))
+    if (e?.cliRequests) urls.push(...e.cliRequests(words.slice(1), env))
   }
   return urls
 }
-// `glab mr view 12` (or `gh pr view 12`) in a repository's folder names the request by number alone.
+// `glab mr view 12` (or `gh pr view 12`) in a repository's folder names the request by number alone; a request whose
+// host the step does not name (`glab mr view 12 -R group/project`), as `group/project!12`.
 export function bareRequestNumbersIn(steps: ShellStep[]): string[] {
   const out: string[] = []
-  for (const { prog, words } of steps) {
+  for (const { prog, words, env } of steps) {
     const e = EXTS.find(x => x.cli && x.cli === prog)
     const args = words.slice(1)
     if (e?.requestCmd && args[0] === e.requestCmd) {
       const n = args.slice(2).find(a => /^\d+$/.test(a))
       if (n && !args.some(a => a === '-R' || a === '--repo' || a.startsWith('--repo='))) out.push(n)
     }
+    if (e?.cliRequestsByNumber) out.push(...e.cliRequestsByNumber(args, env))
   }
   return out
 }
+// The requests an MCP call names by project and number alone, as `group/project!12`.
+export const mcpRequestsByNumber = (tool: string, input: any): string[] => (tool.startsWith('mcp__') ? (first(e => e.saysByNumber?.(tool, input)) ?? []) : [])
 export const extStepRisk = (prog: string, s: StepArgs): Risk | null => first(e => e.risk?.(prog, s)) ?? null
 
 export const mcpBadge = (tool: string) => first(e => e.mcpBadge?.(tool))

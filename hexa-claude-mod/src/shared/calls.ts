@@ -1,4 +1,4 @@
-import { bareRequestNumbersIn, cliRequestsIn, isService, mcpSays } from '../ext'
+import { bareRequestNumbersIn, cliRequestsIn, isService, mcpRequestsByNumber, mcpSays } from '../ext'
 import { isPrUrl } from '../ext/core/git/refs'
 import { shellSteps } from './shell'
 import { urlsIn } from './urls'
@@ -27,13 +27,18 @@ export function callSays(tool: string, input: any): { text: string; from: From }
   if (isService(tool)) out.push({ text: JSON.stringify(input ?? {}), from: 'service' })
   return out
 }
-// `glab mr view 12` (or `gh pr view 12`) in a repository's folder names the request by number alone: its own answer
-// says which one, so the request with that number in that answer is the one it acted on.
+// `glab mr view 12` (or `gh pr view 12`) in a repository's folder names the request by number alone, and a GitLab
+// request named without its host (`-R group/project`, a GitLab MCP's project and number) as `group/project!12`: the
+// call's own answer says which one, so the request with that number (in that project) in that answer is the one it
+// acted on, on whatever host it lives.
 export function bareRequestNumbers(tool: string, input: any): string[] {
-  return /^(Bash|PowerShell)$/.test(tool) ? bareRequestNumbersIn(shellSteps(String(input?.command ?? ''))) : []
+  if (/^(Bash|PowerShell)$/.test(tool)) return bareRequestNumbersIn(shellSteps(String(input?.command ?? '')))
+  return mcpRequestsByNumber(tool, input)
 }
 export function requestsAnswered(numbers: string[], output: string): string {
-  return urlsIn(output).filter(u => isPrUrl(u) && numbers.some(n => new RegExp(`/(merge_requests|pull|pulls)/${n}(?![0-9])`).test(u))).join(' ')
+  const named = numbers.map(k => (k.includes('!') ? { project: k.slice(0, k.lastIndexOf('!')), n: k.slice(k.lastIndexOf('!') + 1) } : { project: '', n: k }))
+  const hits = urlsIn(output).filter(u => isPrUrl(u) && named.some(({ project, n }) => new RegExp(`/(merge_requests|pull|pulls)/${n}(?![0-9])`).test(u) && (!project || u.toLowerCase().includes(`/${project.toLowerCase()}/-/`))))
+  return [...new Set(hits)].join(' ')
 }
 
 export const TRACK = 'mcp__hexa__track'
