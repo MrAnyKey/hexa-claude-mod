@@ -16,7 +16,7 @@ import type { ChildNote } from '../shared/transcript'
 
 // ---------- child sessions: what the sessions this one started do, read from their transcripts (transcript.ts)
 
-type Child = ChildNote & { foundAt?: number; open?: string; failed?: boolean; path?: string; offset: number; pending: Map<string, { tool: string; input: any }>; tasks?: string; looked?: boolean; grewAt?: number; tool?: string; kind?: string; toolAt?: number; seq: number; seen?: Set<string>; usage?: SpTokens; caughtUp?: boolean; subs?: Map<string, Sub>; subsUsd?: number; plan?: { done: number; total: number } | null; prompt?: number }
+type Child = ChildNote & { foundAt?: number; open?: string; failed?: boolean; path?: string; offset: number; pending: Map<string, { tool: string; input: any }>; tasks?: string; looked?: boolean; grewAt?: number; tool?: string; kind?: string; toolAt?: number; seq: number; seen?: Set<string>; usage?: SpTokens; caughtUp?: boolean; subs?: Map<string, Sub>; subsUsd?: number; named?: boolean; plan?: { done: number; total: number } | null; prompt?: number }
 
 // The sessions this one started, as the Agents card shows them: working (its transcript grew lately), waiting on
 // the person, or done with its turn; what it is doing now and the start of its last report.
@@ -98,7 +98,7 @@ export async function feedNotes($: any, piece: string) {
   for (const f of childNotes(text)) {
     const c = children.get(f.id)
     const seq = ++noteSeq
-    if (c) Object.assign(c, { title: f.title, waiting: f.waiting, report: f.report ?? c.report, local: f.local ?? c.local, seq })
+    if (c) Object.assign(c, { title: c.named ? c.title : f.title, waiting: f.waiting, report: f.report ?? c.report, local: f.local ?? c.local, seq })
     else children.set(f.id, { ...f, offset: 0, pending: new Map(), seq })
   }
 }
@@ -248,6 +248,13 @@ async function readChild($: any, c: Child, projDir: string, sessDir: string) {
       c.prompt = (Number(u?.input_tokens) || 0) + (Number(u?.cache_creation_input_tokens) || 0) + (Number(u?.cache_read_input_tokens) || 0)
     })
     c.plan = planOf(text, c.plan ?? null)
+    // Its own title, wherever in its transcript it names or renames itself (the app's notes may keep an older one).
+    const named = customTitleOf(text)
+    if (named) {
+      c.title = named
+      c.named = true
+      c.local ??= startedLocal.get(named)
+    }
     if (c.offset >= size) c.caughtUp = true
     const { calls, ends } = childLines(text, c.pending)
     const from = { id: c.id, title: c.title }
@@ -290,20 +297,12 @@ async function findLaunched($: any, parent: string, projDir: string) {
       const head = await readText($, path, 0, 2048).catch(() => '')
       const id = launchedBy(head.split('\n')[0] ?? '', parentId)
       if (!id || children.has(id)) continue
-      const title = customTitleOf(await readText($, path, 0, 256 * 1024).catch(() => '')) || 'session'
+      // Its title, if it named itself early; one it writes later is taken as its transcript is read.
+      const early = customTitleOf(await readText($, path, 0, 256 * 1024).catch(() => ''))
+      const title = early || 'session'
       const local = startedLocal.get(title)
       traceLine(`child found from its transcript: ${title} (${id})`)
-      children.set(id, { id, title, ...(local ? { local } : {}), path, looked: true, foundAt: now, offset: 0, pending: new Map(), seq: ++noteSeq })
-    }
-  }
-  // A child found early whose title was not written yet takes it once it is.
-  for (const c of children.values()) {
-    if (c.foundAt && c.title === 'session' && c.path) {
-      const t = customTitleOf(await readText($, c.path, 0, 256 * 1024).catch(() => ''))
-      if (t) {
-        c.title = t
-        c.local ??= startedLocal.get(t)
-      }
+      children.set(id, { id, title, ...(early ? { named: true } : {}), ...(local ? { local } : {}), path, looked: true, foundAt: now, offset: 0, pending: new Map(), seq: ++noteSeq })
     }
   }
 }
