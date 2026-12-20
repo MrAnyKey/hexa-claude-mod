@@ -99,8 +99,9 @@ are the default ones.
 - **Merge requests** (Work) — every GitLab merge request and GitHub pull request the session touched, one line each,
   grouped by who acts next: Needs fixing, Running, Waiting for Atlantis apply, Waiting for approval, Ready to merge.
 - **Merge requests** (Work) — approval and comment pills on every line; a press opens its pipeline and jobs, Expand all
-  opens them all. Forgejo and Gitea pull requests show by their links; a request any forge's MCP server opened or read
-  shows too, with its title, and moves to Merged / closed once the session merges or closes it.
+  opens them all. Forgejo and Gitea pull requests are read through the session's Forgejo MCP server (title, state,
+  commit statuses as its checks); without one they show by their links. A request any forge's MCP server opened or
+  read shows too, with its title, and moves to Merged / closed once the session merges or closes it.
   GitLab is read through `glab`, or through the session's GitLab MCP server where `glab` cannot; one that cannot be
   read says "unavailable · why ›", a press asks Claude why. A forge's rate limit is waited out, not read through.
 - **Creative apps** (Work) — the Blender file and scene and the DaVinci Resolve project and timeline the session

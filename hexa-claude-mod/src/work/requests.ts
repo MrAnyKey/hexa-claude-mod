@@ -11,6 +11,7 @@ import { commitUrl, forgeOf, forgeOfHost, keyOf, prUrl, refOf } from '../ext/cor
 import { readerOf } from '../engine/exec'
 import { forgeById } from '../ext/core/git/forges'
 import { gitlabMcpOf } from '../ext/core/git/gitlab/api'
+import { FORGEJO_MCP_READS, forgejoMcpsOf } from '../ext/core/git/forgejo/api'
 import { addTickets } from '../ext/core/trackers/atlassian/jira'
 import { mrTargets, phantoms } from '../shared/names'
 import { urlsIn } from '../shared/urls'
@@ -53,6 +54,11 @@ async function forgeReader($: any, forge: string) {
     const via = gitlabMcpOf(((await $.tool.list().catch(() => [])) ?? []) as { name: string }[])
     if (via) return { r: readerOf($, { mcp: [via.mr, via.pipeline] }), ctx: { gitlabMcp: via } }
   }
+  // Forgejo, Gitea: only through the session's forge MCP server; none, no read.
+  if (forge === 'gitea') {
+    const via = forgejoMcpsOf(((await $.tool.list().catch(() => [])) ?? []) as { name: string }[])
+    return via.length ? { r: readerOf($, { mcp: FORGEJO_MCP_READS }), ctx: { forgejoMcp: via } } : null
+  }
   return { r: readerOf($), ctx: undefined }
 }
 
@@ -60,12 +66,14 @@ export async function fetchMr($: any, t: MrTarget) {
   const k = keyOf(t)
   const forge = forgeOf(t)
   const def = forgeById(forge)
-  if (!def?.readable || busy.has(k)) return
+  if (!(def?.readable || def?.mcpReads) || busy.has(k)) return
   busy.add(k)
   try {
     // Through the forge's own reading (ForgeDef.provider: GitLab's, GitHub's, a custom one's).
     if (!def.provider) throw new Error(`no reader for ${forge}`)
-    const { r, ctx } = await forgeReader($, forge)
+    const reader = await forgeReader($, forge)
+    if (!reader) return
+    const { r, ctx } = reader
     // A good read clears what a failed one noted (a forge's short path hands the kept snapshot back, error and all).
     const { error: _failed, ...snap } = await def.provider.snapshot(r, { ...t, forge }, ctx, (await readSnapshots($))[k])
     // The pipeline a merge started finished: Hexa says how it went (Work in progress then lets a passed one go).
@@ -88,6 +96,8 @@ export async function fetchMr($: any, t: MrTarget) {
   } catch (err) {
     const msg = String((err as Error)?.message ?? err).slice(0, 200)
     failed.set(k, { n: (failed.get(k)?.n ?? 0) + 1, at: Date.now(), wait: limitWait(msg) })
+    // One read only through an MCP server keeps what the session's calls said of it: its row is not "unavailable".
+    if (!def.readable) return
     // A request never read keeps a bare snapshot with the error, so its row says "unavailable", not "reading…" forever.
     const bare = { title: '', state: 'opened', url: '', mergeStatus: '', pipelineStatus: '', pipelineUrl: '', jobs: [], atlantis: null, threads: [], fetchedAt: 0 }
     if (!/\b404\b/.test(msg)) await updateSnapshots($, all => (!all[k] ? { ...all, [k]: { ...bare, error: msg } } : all[k]!.error !== msg ? { ...all, [k]: { ...all[k]!, error: msg } } : all))
@@ -209,8 +219,9 @@ export async function fetchCommitPipe($: any) {
       return
     }
     // A custom forge's extension reads with its own hosts (r.http), as its requests do.
-    const { r } = await forgeReader($, forge)
-    const c = await forgeById(forge)!.provider!.commit!(r, cp, cp.sha)
+    const reader = await forgeReader($, forge)
+    if (!reader) return
+    const c = await forgeById(forge)!.provider!.commit!(reader.r, cp, cp.sha)
     await updateCommitPipe($, prev => (prev && prev.sha === cp.sha ? { ...prev, ...c, sha: c.sha || cp.sha, title: c.title || prev.title, fetchedAt: Date.now() } : prev))
   } catch (err) {
     await updateCommitPipe($, prev => (prev ? { ...prev, error: String((err as Error)?.message ?? err).slice(0, 120), fetchedAt: Date.now() } : prev))

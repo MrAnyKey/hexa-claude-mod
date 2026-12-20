@@ -122,6 +122,8 @@ export type ForgeDef = {
   requestPath: string
   commitPath: string
   readable: boolean
+  // Read only through the session's own MCP server for it, when it has one (Forgejo, Gitea).
+  mcpReads?: boolean
   // How Hexa reads its requests and its commits: through `r`, a Reader (engine/exec.ts), never `$`, so these can sit
   // on the definition and one path serves every forge. `ctx`: a custom extension's folder and config.json.
   provider?: {

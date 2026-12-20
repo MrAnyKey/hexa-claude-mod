@@ -49,10 +49,11 @@ export function mrsCard(cx: Cx) {
             {Wide(`hr-${k}-s`, ruleSvg(), 8, 'divider')}
           </Box>,
         )
-      // A forge Hexa reads nothing from (Forgejo, Gitea) knows a request's title and state from the session's own
-      // calls alone: no pills, no age, no "reading…".
-      const reads = !!forgeById(forgeOf(t))?.readable
+      // A forge Hexa reads nothing from (Forgejo, Gitea without the session's forge MCP server) knows a request's title
+      // and state from the session's own calls alone: no pills, no age, no "reading…". One read through that server does.
+      const def = forgeById(forgeOf(t))
       const sn = snaps[k]
+      const reads = !!def?.readable || (!!def?.mcpReads && (sn?.fetchedAt ?? 0) > 0)
       const rs = reads ? sn : undefined
       const bid = gr.id
       const url = sn?.url || prUrl(t)
