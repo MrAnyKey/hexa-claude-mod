@@ -17,7 +17,7 @@ import { OPT } from '../shared/opts'
 import { setOpt } from '../account/settings'
 import { keyOf } from '../ext/core/git/refs'
 import { mrDue } from '../shared/view'
-import { fetchCommitPipe, fetchMr, lastRead, retryAt } from '../work/requests'
+import { dropPhantoms, fetchCommitPipe, fetchMr, lastRead, retryAt } from '../work/requests'
 import { askSiteAgain, fetchTicket } from '../ext/core/trackers/atlassian/jira'
 import { checkUpdate } from '../config/update'
 import { readyWords } from '../shared/update-flow'
@@ -42,6 +42,7 @@ let slow = 1
 
 // A request is read again by how it stands (mrDue, shared/view.ts). Each read runs on its own (a slow forge holds up no other).
 async function pollMrs($: any) {
+  await dropPhantoms($)
   const [list, snaps] = await Promise.all([readTargets($), readSnapshots($)])
   const now = Date.now()
   for (const t of list) {

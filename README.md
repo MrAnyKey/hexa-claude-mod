@@ -102,7 +102,7 @@ are the default ones.
   opens them all. Forgejo and Gitea pull requests show by their links; a request any forge's MCP server opened or read
   shows too, with its title, and moves to Merged / closed once the session merges or closes it.
   GitLab is read through `glab`, or through the session's GitLab MCP server where `glab` cannot; one that cannot be
-  read says "unavailable · why ›", a press asks Claude why.
+  read says "unavailable · why ›", a press asks Claude why. A forge's rate limit is waited out, not read through.
 - **Creative apps** (Work) — the Blender file and scene and the DaVinci Resolve project and timeline the session
   worked in; Blender and HyperFrames renders as frame N of M with the time left; Resolve's render status. Hidden when
   neither app was used.

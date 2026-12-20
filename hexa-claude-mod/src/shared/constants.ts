@@ -27,6 +27,10 @@ export const URL_RE = /https?:\/\/[^\s"'<>()\[\]{}\\`|]+/g
 export const TICKET_URL_RE = /^https:\/\/([\w-]+\.atlassian\.net)\/browse\/([A-Z][A-Z0-9]+-\d+)/
 
 export const KEY_RE = /\b([A-Z][A-Z0-9]{1,9}-\d{2,6})\b/g
+// How Hexa's own "why is it unavailable" prompt names the request it asks about (shared/view.ts): sent as the
+// person's message, it must not pin that request again (shared/names.ts).
+export const MR_DEBUG_LEAD = "Hexa's pane cannot read the merge request"
+export const MR_DEBUG_RE = /Hexa's pane cannot read the merge request (\S+)/g
 
 export const NOT_KEYS = /^(UTF|SHA|ISO|RFC|CVE|TLS|SSL|HTTP|AES|RSA|GPT|PG|ES|X|AL)-/
 

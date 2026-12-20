@@ -1,5 +1,5 @@
 import type { MrTarget } from '../../types'
-import { KEY_RE, NOT_KEYS, TICKET_URL_RE } from './constants'
+import { KEY_RE, MR_DEBUG_RE, NOT_KEYS, TICKET_URL_RE } from './constants'
 import { keptFromService, linkKind } from '../ext'
 import { forgeOfUrl } from '../ext/core/git/forges'
 import { isPrUrl, keyOf } from '../ext/core/git/refs'
@@ -27,12 +27,27 @@ export function mrTargets(urls: string[]): MrTarget[] {
   return [...out.values()]
 }
 
+// A request on gitlab.com that the session also holds, by the same project and number, on another GitLab host: a guess of
+// the host that was wrong (an older Hexa linked a bare `project!N` to gitlab.com). It goes once it was never read; one
+// read is kept, as both may exist.
+export function phantoms(list: MrTarget[], snaps: Record<string, { fetchedAt: number; error?: string } | undefined>): Set<string> {
+  const twin = new Set(list.filter(t => t.forge === 'gitlab' && t.host !== 'gitlab.com').map(t => `${t.project.toLowerCase()}!${t.iid}`))
+  return new Set(
+    list
+      .filter(t => t.forge === 'gitlab' && t.host === 'gitlab.com' && twin.has(`${t.project.toLowerCase()}!${t.iid}`))
+      .filter(t => !snaps[keyOf(t)]?.fetchedAt)
+      .map(keyOf),
+  )
+}
+
 // What a text says the session works on, by who says it: the person's text whole; a service's answer only its threads
 // and pages; anything else its requests and tickets.
 export function said(text: string, from: From) {
   const urls = urlsIn(text)
   const person = from === 'person'
-  const mrs = from === 'service' ? [] : mrTargets(urls).slice(0, 5)
+  // The request Hexa's own "why" prompt asks about is no new mention: a wrong one would come back with every ask.
+  const asked = new Set(mrTargets([...text.matchAll(MR_DEBUG_RE)].map(m => m[1]!.replace(/[.,;:)]+$/, ''))).map(keyOf))
+  const mrs = from === 'service' ? [] : mrTargets(urls).filter(t => !asked.has(keyOf(t))).slice(0, 5)
   const tickets = from === 'service' ? [] : urls.map(u => u.match(TICKET_URL_RE)?.[2]).filter((k): k is string => !!k)
   if (from !== 'service') tickets.push(...[...text.matchAll(KEY_RE)].map(m => m[1]!).filter(k => !NOT_KEYS.test(k)))
   // A Slack link from a service counts only when it points at a message or thread, not a whole channel.
