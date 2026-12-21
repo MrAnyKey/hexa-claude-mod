@@ -2,7 +2,7 @@
 import type { MrSnapshot, MrTarget, SpMade } from '../../types'
 import { cacheGet, cachePut } from '../account/cache'
 import { say, setMood } from '../ui/avatar'
-import { ACTIVE, KEY_RE, MAX_MRS } from '../shared/constants'
+import { KEY_RE, MAX_MRS, pipeRuns, pipeWaits } from '../shared/constants'
 import { run } from '../engine/io'
 import { firstLine } from '../shared/text'
 import { readCommitPipe, readSnapshots, readTargets, updateCommitPipe, updateMade, updateSnapshots, updateTargets } from '../engine/state'
@@ -76,13 +76,15 @@ export async function fetchMr($: any, t: MrTarget) {
     const { r, ctx } = reader
     // A good read clears what a failed one noted (a forge's short path hands the kept snapshot back, error and all).
     const { error: _failed, ...snap } = await def.provider.snapshot(r, { ...t, forge }, ctx, (await readSnapshots($))[k])
-    // The pipeline a merge started finished: Hexa says how it went (Work in progress then lets a passed one go).
+    // The pipeline a merge started finished, or stopped at a manual job: Hexa says how it went (Work in progress then
+    // lets a passed one go).
     const was = (await readSnapshots($))[k]?.post
-    if (snap.post && was && ACTIVE.test(was.status) && !ACTIVE.test(snap.post.status)) {
+    if (snap.post && was && pipeRuns(was.status, was.jobs) && !pipeRuns(snap.post.status, snap.post.jobs)) {
       const ok = snap.post.status === 'success'
+      const gate = pipeWaits(snap.post.status, snap.post.jobs) ? snap.post.jobs.find(j => j.status === 'manual') : undefined
       const repo = t.project.split('/').pop() ?? t.project
-      setMood($, ok ? 'success' : 'error')
-      say($, ok ? `${snap.post.ref} pipeline passed` : `${snap.post.ref} pipeline failed`, `${repo} ${refOf(t)}`, ok ? 'green' : 'red').catch(() => {})
+      setMood($, gate ? 'waiting-for-you' : ok ? 'success' : 'error')
+      say($, gate ? `${snap.post.ref} waits for ${gate.name}` : ok ? `${snap.post.ref} pipeline passed` : `${snap.post.ref} pipeline failed`, `${repo} ${refOf(t)}`, gate ? 'amber' : ok ? 'green' : 'red').catch(() => {})
     }
     failed.delete(k)
     if (same((await readSnapshots($))[k], snap)) {

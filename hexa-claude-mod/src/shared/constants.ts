@@ -22,6 +22,26 @@ export const MAX_TICKETS = 10
 
 export const ACTIVE = /^(running|pending|created|preparing|waiting_for_resource|scheduled)$/
 
+// A job that moves on its own; `created` is not one: jobs behind a manual job stay created until a person starts it.
+export const MOVING = /^(running|pending|preparing|waiting_for_resource|scheduled)$/
+
+type Jobs = readonly { status: string }[]
+const ENDED = /^(success|failed|canceled|skipped)$/
+// A pipeline runs while a job moves, or while it has created jobs and no manual one (just made), unless it ended (jobs
+// left created in a failed or canceled pipeline never start). Without jobs, its status.
+export const pipeRuns = (status: string, jobs: Jobs) =>
+  jobs.length
+    ? jobs.some(j => MOVING.test(j.status) || (j.status === 'created' && !ENDED.test(status) && !jobs.some(m => m.status === 'manual')))
+    : ACTIVE.test(status)
+
+// Nothing moves and a manual job is left: it waits for a person. A finished pipeline with an optional manual job doesn't.
+export const pipeWaits = (status: string, jobs: Jobs) =>
+  !ENDED.test(status) && !pipeRuns(status, jobs) && (status === 'manual' || jobs.some(j => j.status === 'manual'))
+
+// A pipeline's circle: manual while it waits, running while it runs (pending keeps its own), else its status.
+export const pipeState = (status: string, jobs: Jobs) =>
+  pipeWaits(status, jobs) ? 'manual' : pipeRuns(status, jobs) ? (status === 'pending' ? 'pending' : 'running') : status
+
 export const URL_RE = /https?:\/\/[^\s"'<>()\[\]{}\\`|]+/g
 
 export const TICKET_URL_RE = /^https:\/\/([\w-]+\.atlassian\.net)\/browse\/([A-Z][A-Z0-9]+-\d+)/

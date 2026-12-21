@@ -1,5 +1,5 @@
 import type { MrJob, SpCommitPipe } from '../../types'
-import { ACTIVE } from '../shared/constants'
+import { MOVING, pipeState } from '../shared/constants'
 import { forgeOf, keyOf, refOf } from '../ext/core/git/refs'
 import { forgeById } from '../ext/core/git/forges'
 import { G_COMMIT, REPO_ICON, ago } from '../ui/draw'
@@ -7,7 +7,7 @@ import type { Cx } from './context'
 import { MR_ICON, PIPE_ICON, jobState } from './icons'
 import { BOX, LOOK } from './ui'
 
-const attention = (j: MrJob) => j.status === 'failed' || ACTIVE.test(j.status) || j.status === 'manual'
+const attention = (j: MrJob) => j.status === 'failed' || MOVING.test(j.status) || j.status === 'manual'
 
 // Work in progress: the agent's last commit, then what blocks each open MR and how to clear it.
 export function pipelineCard(cx: Cx) {
@@ -99,11 +99,11 @@ export function pipelineCard(cx: Cx) {
     if (cpv.jobs.length || cpv.pipelineUrl)
       rows.push(
         Row(`${x}-cpp-row`, [
-          Col(`${x}-cpp-i`, 2, StatusCircle(`${x}-cpp-c`, ACTIVE.test(cpv.status) && cpv.status !== 'pending' ? 'running' : cpv.status)),
+          Col(`${x}-cpp-i`, 2, StatusCircle(`${x}-cpp-c`, pipeState(cpv.status, cpv.jobs))),
           Col(`${x}-cpp-r`, post ? Math.min(16, post.ref.length + 2) : 8, cpv.pipelineUrl ? <Link key={`${x}-cpp-l`} href={cpv.pipelineUrl} label={post ? post.ref || 'deploy' : 'pipeline'} /> : T(`${x}-cpp-t`, 'pipeline', { color: 'subtle' })),
           JobStrip(`${x}-cpp-js`, cpv.jobs),
           <Box key={`${x}-cpp-sp`} {...BOX.spacer} />,
-          PipeSummary(`${x}-cpp-s`, cpv.jobs),
+          PipeSummary(`${x}-cpp-s`, cpv.jobs, cpv.status),
         ], { pad: 5 }),
       )
     // Only the jobs that need a look get a row of their own: failed (with why), manual, running.

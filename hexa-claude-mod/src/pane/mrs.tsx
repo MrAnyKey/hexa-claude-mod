@@ -1,6 +1,6 @@
 import { forgeById } from '../ext/core/git/forges'
 import { freshness, mrDebugPrompt, mrDue } from '../shared/view'
-import { ACTIVE } from '../shared/constants'
+import { pipeState } from '../shared/constants'
 import { forgeOf, keyOf, prUrl, refOf } from '../ext/core/git/refs'
 import { REPO_ICON, ago, clip, ruleSvg } from '../ui/draw'
 import { MR_BUCKETS, mrBucket } from '../shared/view'
@@ -101,7 +101,7 @@ export function mrsCard(cx: Cx) {
       // One line per MR; pressing its repo or title opens the pipeline and every job under it.
       const fresh = rs ? freshness(rs.fetchedAt, mrDue(rs), !!rs.error) : null
       // A request that could not be read shows a grey circle, never the last status as if it were current.
-      const pst = fresh === 'failed' ? 'none' : sn?.jobs.length ? (ACTIVE.test(sn.pipelineStatus) && sn.pipelineStatus !== 'pending' ? 'running' : sn.pipelineStatus) : ''
+      const pst = fresh === 'failed' ? 'none' : sn?.jobs.length ? pipeState(sn.pipelineStatus, sn.jobs) : ''
       const open = isOpen(`mrjobs-${k}`)
       // in a narrow pane its pills and age go on a line under the title rather than past the edge
       rows.push(
@@ -135,7 +135,7 @@ export function mrsCard(cx: Cx) {
           Row(`ph-${k}`, [
             Col(`ph-${k}-i`, 2, StatusCircle(`ph-${k}-ic`, pst)),
             Col(`ph-${k}-r`, 8, <Link key={`ph-${k}-l`} href={sn.pipelineUrl || url} label="pipeline" />),
-            Flex(`ph-${k}-f`, PipeSummary(`ph-${k}-s`, sn.jobs)),
+            Flex(`ph-${k}-f`, PipeSummary(`ph-${k}-s`, sn.jobs, sn.pipelineStatus)),
           ], { pad: 5 }),
         )
         for (const st of stagesOf(sn.jobs)) {

@@ -10,7 +10,7 @@ import { pollThemes } from '../config/themes'
 import { pollAvatars } from '../config/avatars'
 import { pollCustom } from '../config/custom'
 import { pollItems, refreshItems } from '../work/items'
-import { ACCESS_MS, ACTIVE, MR_FAST_MS, MR_SLOW_MS, SPEAK_MS, TICKET_MS } from '../shared/constants'
+import { ACCESS_MS, MR_FAST_MS, MR_SLOW_MS, SPEAK_MS, TICKET_MS, pipeRuns } from '../shared/constants'
 import { readAccess, readCommitPipe, readLinks, readLive, readSnapshots, readSpeak, readTargets, readTicketOrder, readTickets, updateSpeak } from '../engine/state'
 import { checkNewer } from '../engine/version'
 import { OPT } from '../shared/opts'
@@ -74,7 +74,7 @@ async function refreshTickets($: any) {
 
 async function pollCommit($: any) {
   const cp = await readCommitPipe($)
-  if (cp && Date.now() - cp.fetchedAt >= (cp.status === 'created' || ACTIVE.test(cp.status) ? MR_FAST_MS : MR_SLOW_MS) * slow) fetchCommitPipe($).catch(() => {})
+  if (cp && Date.now() - cp.fetchedAt >= (pipeRuns(cp.status, cp.jobs) ? MR_FAST_MS : MR_SLOW_MS) * slow) fetchCommitPipe($).catch(() => {})
 }
 
 // The CLIs' logins and the connectors: every ACCESS_MS, and every 30 s while none is known yet (a session with no
