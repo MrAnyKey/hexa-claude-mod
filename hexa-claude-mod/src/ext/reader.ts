@@ -21,7 +21,7 @@ export type HttpOpts = { auth?: HttpAuth; headers?: Record<string, string>; time
 export type HttpAnswer = { status: number; ok: boolean; headers: Record<string, string>; text: string }
 
 export type Reader = {
-  // A read-only command; refused (Refused) when it could write. Exit 127: the program is not there.
+  // A read-only command; refused (Refused) when it could write. Exit 127: the program is not there; 124: it ran out of time.
   run: (argv: string[], opts?: { timeoutMs?: number }) => Promise<Ran>
   // Its stdout as JSON; throws on a failed command.
   json: (argv: string[], opts?: { timeoutMs?: number }) => Promise<any>
@@ -193,14 +193,17 @@ export function base64(b: Uint8Array): string {
 // ---------- mcp: read tools alone
 
 // A tool whose name says it changes something (one of its words, snake_case or camelCase): refused even when a list
-// names it.
+// names it. Only the words before its first read verb count: in get_merge_request, "merge" names what is read.
+const MCP_READS = new Set('get list read search fetch find query view show describe lookup'.split(' '))
 const MCP_WRITES = new Set('create update delete remove add edit set put post send write merge close reopen assign transition move upload comment reply react archive invite kick approve publish submit run execute exec trigger cancel start stop'.split(' '))
 export const toolWords = (tool: string) => tool.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
 
 // Why an MCP call may not be made, or null. `reads`: the Reader's own list of read tools.
 export function mcpProblem(tool: string, reads: readonly string[]): string | null {
   if (!reads.includes(tool)) return `${tool} is not on this reader's list of read tools`
-  const verb = toolWords(tool).find(w => MCP_WRITES.has(w))
+  const words = toolWords(tool)
+  const read = words.findIndex(w => MCP_READS.has(w))
+  const verb = (read < 0 ? words : words.slice(0, read)).find(w => MCP_WRITES.has(w))
   if (verb) return `${tool}: its name says it writes (${verb})`
   return null
 }
