@@ -3,27 +3,38 @@
 
 // A program named bare that will not start is looked for where Homebrew puts it: an app started from the Dock on macOS
 // gets no shell PATH, so Homebrew's glab, gh and kubectl would read as not installed. Once per program per load.
+// Exit 127: the program is not there. Exit 124: it started and ran out of time (a slow host, not a missing program).
 const FALLBACK = ['/opt/homebrew/bin', '/usr/local/bin']
 const found = new Map<string, string>()
+const message = (err: unknown) => String((err as Error)?.message ?? err)
+// `process.run` rejects both when the program cannot start and when it is still running at the timeout.
+const late = (err: unknown) => /time|still running/i.test(message(err))
 export async function run($: any, argv: string[], timeoutMs = 10_000, env?: Record<string, string>) {
   const opts = { timeoutMs, ...(env && Object.keys(env).length ? { env } : {}) }
   const [name, ...rest] = argv
   try {
     return await $.process.run([found.get(name!) ?? name!, ...rest], opts)
   } catch (err) {
-    // `process.run` rejects both when the program cannot start and when it is still running at the timeout: only the
-    // first is a reason to look elsewhere (a slow `glab api` or `claude plugin update` must not run twice).
-    if (!found.has(name!) && !/[\\/]/.test(name!) && !/time|still running/i.test(String((err as Error)?.message ?? err))) {
+    // Only a program that could not start is looked for elsewhere (a slow `glab api` or `claude plugin update` must
+    // not run twice).
+    if (late(err)) return { exitCode: 124, stdout: '', stderr: message(err) }
+    if (!found.has(name!) && !/[\\/]/.test(name!)) {
       found.set(name!, name!)
       for (const dir of FALLBACK) {
-        const ran = await $.process.run([`${dir}/${name}`, ...rest], opts).catch(() => null)
-        if (ran) {
+        try {
+          const ran = await $.process.run([`${dir}/${name}`, ...rest], opts)
           found.set(name!, `${dir}/${name}`)
           return ran
+        } catch (e) {
+          // It started there: that is where it lives, however slow this read was.
+          if (late(e)) {
+            found.set(name!, `${dir}/${name}`)
+            return { exitCode: 124, stdout: '', stderr: message(e) }
+          }
         }
       }
     }
-    return { exitCode: 127, stdout: '', stderr: String((err as Error)?.message ?? err) }
+    return { exitCode: 127, stdout: '', stderr: message(err) }
   }
 }
 

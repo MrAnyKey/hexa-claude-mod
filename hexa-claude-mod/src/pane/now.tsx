@@ -427,7 +427,7 @@ export function nowCard(cx: Cx) {
   if (!prod && latest && Date.now() - aws[0]!.at < PROD_IDLE_MS)
     nowRows.push(Row('now-aws', [Col('now-aws-m', 2, Mark('now-aws', 'AWS')), Flex('now-aws-f', T('now-aws-t', [`${latest.account}${latest.id ? ` ${latest.id}` : ''}`, latest.role, `since ${ago(aws[0]!.at)}`].filter(Boolean).join(' · '), { size: 'footnote', mono: true, color: 'inactive' }))], { hover: false }))
   if (!prod && kube)
-    nowRows.push(Row('now-kube', [Col('now-kube-m', 2, Mark('now-kube', 'Kube')), Flex('now-kube-f', T('now-kube-t', `${kube.detail} / ${kube.extra ?? 'default'}`, { size: 'footnote', mono: true, color: 'inactive' }))], { hover: false }))
+    nowRows.push(Row('now-kube', [Col('now-kube-m', 2, Mark('now-kube', 'Kube')), Flex('now-kube-f', T('now-kube-t', kube.ok === false ? kube.detail : `${kube.detail} / ${kube.extra ?? 'default'}`, { size: 'footnote', mono: true, color: 'inactive' }))], { hover: false }))
   defaults['card-now'] = true
   // Which made-up scenario the pane shows (/hexa demo): below the tiles and her picture.
   if (cx.demo && !demoQuiet)

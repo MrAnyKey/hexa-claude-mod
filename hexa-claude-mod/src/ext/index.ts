@@ -13,6 +13,7 @@ import { slack } from './core/chats/slack/ext'
 import type { Ext, Risk, Said, StepArgs } from './types'
 import { CUSTOM } from './custom/index'
 import { addForge } from './core/git/forges'
+import { mcpPullsByNumber } from './core/git/forge'
 
 export type { Ext, Risk, Said, StepArgs } from './types'
 
@@ -69,7 +70,10 @@ export const mcpUseOf = (tool: string) => (tool.startsWith('mcp__') ? EXTS.find(
 export const connectorsIn = (names: string[]) =>
   EXTS.filter(e => e.connector && names.some(n => n.startsWith('mcp__') && e.connector!.sign.test(n))).map(e => e.connector!.name)
 // What an MCP call says the session works on: the first extension that owns the call.
-export const mcpNotes = (tool: string, input: any): boolean => tool.startsWith('mcp__') && EXTS.some(e => e.notes?.(tool, input))
+// A call whose answer is applied once the read-back has written what it found: a document's, a meeting's, and a forge
+// MCP call on one request (its title and state).
+export const mcpNotes = (tool: string, input: any): boolean =>
+  tool.startsWith('mcp__') && (EXTS.some(e => e.notes?.(tool, input)) || mcpPullsByNumber(tool, input).length > 0)
 export const mcpSays = (tool: string, input: any): Said[] => (tool.startsWith('mcp__') ? (first(e => e.says?.(tool, input)) ?? []) : [])
 
 // MCP tools that write to a place others share: a message, an issue, a request or a page. Read tools are fine; the
@@ -91,25 +95,31 @@ export function mcpRisk(tool: string, input: any, short: (t: string) => string):
 // The requests a forge CLI's steps name (`glab mr view 12 -R group/project`, `gh pr view 7 -R owner/repo`).
 export function cliRequestsIn(steps: ShellStep[]): string[] {
   const urls: string[] = []
-  for (const { prog, words } of steps) {
+  for (const { prog, words, env } of steps) {
     const e = EXTS.find(x => x.cli && x.cli === prog)
-    if (e?.cliRequests) urls.push(...e.cliRequests(words.slice(1)))
+    if (e?.cliRequests) urls.push(...e.cliRequests(words.slice(1), env))
   }
   return urls
 }
-// `glab mr view 12` (or `gh pr view 12`) in a repository's folder names the request by number alone.
+// `glab mr view 12` (or `gh pr view 12`) in a repository's folder names the request by number alone; a request whose
+// host the step does not name (`glab mr view 12 -R group/project`), as `group/project!12`.
 export function bareRequestNumbersIn(steps: ShellStep[]): string[] {
   const out: string[] = []
-  for (const { prog, words } of steps) {
+  for (const { prog, words, env } of steps) {
     const e = EXTS.find(x => x.cli && x.cli === prog)
     const args = words.slice(1)
     if (e?.requestCmd && args[0] === e.requestCmd) {
       const n = args.slice(2).find(a => /^\d+$/.test(a))
       if (n && !args.some(a => a === '-R' || a === '--repo' || a.startsWith('--repo='))) out.push(n)
     }
+    if (e?.cliRequestsByNumber) out.push(...e.cliRequestsByNumber(args, env))
   }
   return out
 }
+// The requests an MCP call names by project and number alone, as `group/project!12`: an extension's, and any forge MCP
+// server's request by what its tool does, whatever the server is called.
+export const mcpRequestsByNumber = (tool: string, input: any): string[] =>
+  tool.startsWith('mcp__') ? [...new Set([...(first(e => e.saysByNumber?.(tool, input)) ?? []), ...mcpPullsByNumber(tool, input)])] : []
 export const extStepRisk = (prog: string, s: StepArgs): Risk | null => first(e => e.risk?.(prog, s)) ?? null
 
 export const mcpBadge = (tool: string) => first(e => e.mcpBadge?.(tool))

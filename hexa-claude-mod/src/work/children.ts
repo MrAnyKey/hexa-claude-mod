@@ -6,7 +6,7 @@ import { updateLive } from '../engine/state'
 import { readLines, readText } from '../engine/io'
 import { readbackKey } from '../engine/version'
 import { endTasks, noteCreative, pollRenders, replayEnd, replayLines, replayStart } from '../ext/core/creative/renders'
-import { childLines, childNotes, customTitleOf, openCall, lastToolUse, launchedBy, linkedNow, planOf, startedSessions } from '../shared/transcript'
+import { childLines, childNotes, customTitlesOf, openCall, lastToolUse, launchedBy, linkedNow, planOf, startedSessions } from '../shared/transcript'
 import { NO_TOKENS, addUsage, trimBuckets, usageLines } from '../shared/usage-sum'
 import { adviseLines } from '../shared/advice'
 import { traceLine } from '../pane/memo'
@@ -16,7 +16,7 @@ import type { ChildNote } from '../shared/transcript'
 
 // ---------- child sessions: what the sessions this one started do, read from their transcripts (transcript.ts)
 
-type Child = ChildNote & { foundAt?: number; open?: string; failed?: boolean; path?: string; offset: number; pending: Map<string, { tool: string; input: any }>; tasks?: string; looked?: boolean; grewAt?: number; tool?: string; kind?: string; toolAt?: number; seq: number; seen?: Set<string>; usage?: SpTokens; caughtUp?: boolean; subs?: Map<string, Sub>; subsUsd?: number; plan?: { done: number; total: number } | null; prompt?: number }
+type Child = ChildNote & { foundAt?: number; open?: string; failed?: boolean; path?: string; offset: number; pending: Map<string, { tool: string; input: any }>; tasks?: string; looked?: boolean; grewAt?: number; tool?: string; kind?: string; toolAt?: number; seq: number; seen?: Set<string>; usage?: SpTokens; caughtUp?: boolean; subs?: Map<string, Sub>; subsUsd?: number; named?: boolean; titles?: Set<string>; noted?: number; plan?: { done: number; total: number } | null; prompt?: number }
 
 // The sessions this one started, as the Agents card shows them: working (its transcript grew lately), waiting on
 // the person, or done with its turn; what it is doing now and the start of its last report.
@@ -70,6 +70,29 @@ export function readTokens($: any): Promise<SpTokens> {
 let noteSeq = 0
 let linkedAt = 0
 const startedLocal = new Map<string, string>()
+// The app's latest note on each child, by its local id: newer notes do not name the child's transcript, so a note waits
+// here for the child found from its transcript (findLaunched) and is joined to it by the local id or a title.
+const noted = new Map<string, ChildNote & { seq: number }>()
+const notedLocal = new Map<string, string>()
+function applyNote(c: Child, f: ChildNote & { seq: number }) {
+  c.noted = f.seq
+  Object.assign(c, { title: c.named ? c.title : f.title, waiting: f.waiting, report: f.report ?? c.report, local: f.local ?? c.local, seq: f.seq })
+}
+// Children without a local id get one by any title they gave themselves (start_session's title, or a note's); then the
+// latest note on each is joined to it.
+function bindNotes() {
+  for (const c of children.values()) {
+    if (!c.local) for (const t of [c.title, ...(c.titles ?? [])]) {
+      const l = startedLocal.get(t) ?? notedLocal.get(t)
+      if (l && ![...children.values()].some(o => o !== c && o.local === l)) {
+        c.local = l
+        break
+      }
+    }
+    const f = c.local ? noted.get(c.local) : undefined
+    if (f && f.seq !== c.noted) applyNote(c, f)
+  }
+}
 const NOTES_PIECE = 4 * 1024 * 1024
 const NOTES_PER_TICK = 64 * 1024 * 1024
 
@@ -94,13 +117,15 @@ export async function feedNotes($: any, piece: string) {
   }
   // start_session's answers: a launched child's local id by its title.
   if (text.includes('Started session')) for (const s of startedSessions(text)) startedLocal.set(s.title, s.local)
-  if (!text.includes('you started (local_')) return
-  for (const f of childNotes(text)) {
-    const c = children.get(f.id)
-    const seq = ++noteSeq
-    if (c) Object.assign(c, { title: f.title, waiting: f.waiting, report: f.report ?? c.report, local: f.local ?? c.local, seq })
-    else children.set(f.id, { ...f, offset: 0, pending: new Map(), seq })
-  }
+  if (text.includes('you started (local_'))
+    for (const f of childNotes(text)) {
+      const n = { ...f, seq: ++noteSeq }
+      noted.set(f.local!, n)
+      notedLocal.set(f.title, f.local!)
+      // An older note names the child's transcript: the child is known from it at once.
+      if (f.id && !children.has(f.id)) children.set(f.id, { ...f, offset: 0, pending: new Map(), seq: n.seq, noted: n.seq })
+    }
+  bindNotes()
 }
 
 // ---------- the read-back, resumable
@@ -248,6 +273,15 @@ async function readChild($: any, c: Child, projDir: string, sessDir: string) {
       c.prompt = (Number(u?.input_tokens) || 0) + (Number(u?.cache_creation_input_tokens) || 0) + (Number(u?.cache_read_input_tokens) || 0)
     })
     c.plan = planOf(text, c.plan ?? null)
+    // Its own title, wherever in its transcript it names or renames itself (the app's notes may keep an older one).
+    const titles = customTitlesOf(text)
+    if (titles.length) {
+      c.title = titles.at(-1)!
+      c.named = true
+      c.titles ??= new Set()
+      for (const t of titles) c.titles.add(t)
+      if (!c.local) bindNotes()
+    }
     if (c.offset >= size) c.caughtUp = true
     const { calls, ends } = childLines(text, c.pending)
     const from = { id: c.id, title: c.title }
@@ -258,18 +292,32 @@ async function readChild($: any, c: Child, projDir: string, sessDir: string) {
 
 // ---------- children found from their own transcripts
 
-// A session this one starts writes its transcript at once, its first line naming this one as the session that launched
-// it; the app's note comes only when its turn ends. So new transcripts are looked at: this project's folder every 15 s,
-// the others (a child in a worktree works in another) every 60 s; only files changed in the last 15 minutes, each read
-// once, first line only.
+// A session this one starts writes its transcript at once, a first line naming this one as the session that launched
+// it; the app's note comes only when its turn ends, and newer notes do not name the transcript. So transcripts are
+// looked at: this project's folder every 15 s, the others (a child in a worktree works in another) every 60 s; each
+// folder's first look takes every file changed since this session started (the children started before a reload),
+// later ones only files changed in the last 15 minutes; each file read once, its first lines only.
 const LAUNCH_NEAR_MS = 15_000
 const LAUNCH_FAR_MS = 60_000
 const LAUNCH_FRESH_MS = 15 * 60_000
 let nearAt = 0
 let farAt = 0
 const lookedAt = new Set<string>()
+const dirsLooked = new Set<string>()
+// When this session started: its transcript's first timestamp (0 until read, null when it has none).
+let parentStart: number | null = 0
+async function startOf($: any, parent: string): Promise<number | null> {
+  if (parentStart !== 0) return parentStart
+  const head = await readText($, parent, 0, 64 * 1024).catch(() => null)
+  // A read that failed is tried again next time; a transcript with no timestamp has none.
+  if (head == null) return null
+  const m = /"timestamp":"([^"]+)"/.exec(head)
+  const t = m ? Date.parse(m[1]!) : NaN
+  return (parentStart = Number.isFinite(t) ? t : null)
+}
 async function findLaunched($: any, parent: string, projDir: string) {
   const now = Date.now()
+  const since = await startOf($, parent)
   const parentId = parent.replace(/^.*[\\/]/, '').replace(/\.jsonl$/, '')
   const dirs: string[] = []
   if (now - nearAt >= LAUNCH_NEAR_MS) {
@@ -282,30 +330,30 @@ async function findLaunched($: any, parent: string, projDir: string) {
     for (const d of await $.fs.list(root).catch(() => [])) if (d?.kind === 'dir' && `${root}/${d.name}` !== projDir) dirs.push(`${root}/${d.name}`)
   }
   for (const dir of dirs) {
-    for (const f of await $.fs.list(dir).catch(() => [])) {
-      if (f?.kind !== 'file' || !/\.jsonl$/.test(f.name) || now - (f.mtimeMs ?? 0) > LAUNCH_FRESH_MS) continue
+    const first = !dirsLooked.has(dir)
+    const from = first && since ? Math.min(since, now - LAUNCH_FRESH_MS) : now - LAUNCH_FRESH_MS
+    const list = await $.fs.list(dir).catch(() => null)
+    // A folder that could not be listed gets its first look again next time.
+    if (!list) continue
+    if (parentStart !== 0) dirsLooked.add(dir)
+    for (const f of list) {
+      if (f?.kind !== 'file' || !/\.jsonl$/.test(f.name) || (f.mtimeMs ?? 0) < from) continue
       const path = `${dir}/${f.name}`
       if (lookedAt.has(path) || path === parent) continue
       lookedAt.add(path)
-      const head = await readText($, path, 0, 2048).catch(() => '')
-      const id = launchedBy(head.split('\n')[0] ?? '', parentId)
+      const head = await readText($, path, 0, 4096).catch(() => '')
+      const id = launchedBy(head, parentId)
       if (!id || children.has(id)) continue
-      const title = customTitleOf(await readText($, path, 0, 256 * 1024).catch(() => '')) || 'session'
-      const local = startedLocal.get(title)
+      // Its titles, if it named itself early; one it writes later is taken as its transcript is read.
+      const titles = customTitlesOf(await readText($, path, 0, 256 * 1024).catch(() => ''))
+      const title = titles.at(-1) || 'session'
       traceLine(`child found from its transcript: ${title} (${id})`)
-      children.set(id, { id, title, ...(local ? { local } : {}), path, looked: true, foundAt: now, offset: 0, pending: new Map(), seq: ++noteSeq })
+      // One that changed lately is new (its work shows from its first line); an older one is caught up with.
+      const fresh = now - (f.mtimeMs ?? 0) <= LAUNCH_FRESH_MS
+      children.set(id, { id, title, ...(titles.length ? { named: true, titles: new Set(titles) } : {}), path, looked: true, ...(fresh ? { foundAt: now } : {}), offset: 0, pending: new Map(), seq: ++noteSeq })
     }
   }
-  // A child found early whose title was not written yet takes it once it is.
-  for (const c of children.values()) {
-    if (c.foundAt && c.title === 'session' && c.path) {
-      const t = customTitleOf(await readText($, c.path, 0, 256 * 1024).catch(() => ''))
-      if (t) {
-        c.title = t
-        c.local ??= startedLocal.get(t)
-      }
-    }
-  }
+  bindNotes()
 }
 
 // ---------- polling (from the tick)

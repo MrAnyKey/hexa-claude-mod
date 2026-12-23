@@ -12,9 +12,9 @@ export const github: Ext = {
   link: (u, parts) => (u.hostname === 'github.com' ? { kind: 'GitHub', label: parts.slice(0, 4).join('/') } : null),
   mcpBadge: tool => (/^mcp__.*github/i.test(tool) ? 'GitHub' : undefined),
   shellBadge: steps => (steps.some(s => s.prog === 'gh') ? 'GitHub' : undefined),
-  says: (tool, input) => (/github/i.test(tool) ? mcpRequestUrls(input, true) : null),
+  says: (tool, input) => (/github/i.test(tool) ? mcpRequestUrls(tool, input, true) : null),
   cli: 'gh',
-  cliRequests: args => cliRequestUrls('gh', args),
+  cliRequests: (args, env) => cliRequestUrls('gh', args, env),
   requestCmd: 'pr',
   risk: (prog, { sub, a, red, amber }) => {
     if (prog !== 'gh') return null

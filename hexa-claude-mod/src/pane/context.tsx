@@ -1,6 +1,6 @@
 import type { MrJob } from '../../types'
 import { workItems } from '../shared/view'
-import { ACTIVE } from '../shared/constants'
+import { pipeRuns, pipeWaits } from '../shared/constants'
 import { updateFold, updateTab } from '../engine/state'
 import { askClaude, askClose, resetLayout, copyText, greet, openAgent, openSession, openUrl, reloadMod, toast } from './actions'
 import { doneWhatsNew } from '../config/whats-new'
@@ -130,15 +130,18 @@ export async function paneContext($: any, e: any, read?: World) {
 
   // A pipeline's stages in the order they first come, each with its jobs.
   const stagesOf = (jobs: MrJob[]) => [...new Set(jobs.map(j => j.stage))].map(name => ({ name, jobs: jobs.filter(j => j.stage === name) }))
-  // "1 failed · 5 passed", "running 3/6" or "6 passed": the pipeline in words, once. Still running says so first;
-  // failures so far ride along in red.
-  const PipeSummary = (key: string, jobs: MrJob[]) => {
+  // "1 failed · 5 passed", "running 3/6", "manual · 7/12 done" or "6 passed": the pipeline in words, once. Still
+  // running, or waiting on a manual job, says so first; failures so far ride along in red.
+  const PipeSummary = (key: string, jobs: MrJob[], status = '') => {
     const failed = jobs.filter(j => j.status === 'failed' && !j.allowFailure).length
     const soft = jobs.filter(j => j.status === 'failed' && j.allowFailure).length
     const passed = jobs.filter(j => j.status === 'success').length
     const red = { color: '#ef6a5f', weight: 'semibold' }
-    const parts: [string, any][] = jobs.some(j => ACTIVE.test(j.status))
-      ? [[`running ${jobs.filter(j => ['success', 'failed', 'skipped', 'canceled'].includes(j.status)).length}/${jobs.length}`, { color: '#4fc1c9' }], ...(failed ? [[` · ${failed} failed`, red] as [string, any]] : [])]
+    const done = `${jobs.filter(j => ['success', 'failed', 'skipped', 'canceled'].includes(j.status)).length}/${jobs.length}`
+    // By the pipeline's status too: an ended one with an optional manual job left does not wait.
+    const runs = pipeRuns(status, jobs)
+    const parts: [string, any][] = runs || pipeWaits(status, jobs)
+      ? [runs ? [`running ${done}`, { color: '#4fc1c9' }] : [`manual · ${done} done`, { color: '#a985f0' }], ...(failed ? [[` · ${failed} failed`, red] as [string, any]] : [])]
       : failed ? [[`${failed} failed`, red], [` · ${passed} passed`, { color: 'subtle' }]]
       : soft ? [[`${passed} passed · `, { color: 'subtle' }], [`${soft} allowed to fail`, { color: '#e5a54b', weight: 'semibold' }]]
       : []

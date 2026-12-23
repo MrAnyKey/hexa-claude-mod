@@ -1,5 +1,5 @@
 import type { MrAtlantis, MrJob, MrSnapshot, MrTarget, MrThread } from '../../../../../types'
-import { ACTIVE } from '../../../../shared/constants'
+import { pipeRuns } from '../../../../shared/constants'
 import type { Reader } from '../../../../engine/exec'
 
 // GitLab's data: a merge request's snapshot (pipeline, jobs, threads, approvals, Atlantis), a commit's pipeline,
@@ -68,7 +68,7 @@ async function jobsOf(r: Reader, host: string, p: string, pipeline: number): Pro
 // moved, while anything runs, or every FULL_MS (an approval or a bot's note need not move `updated_at`). One call in
 // place of five for an MR that waits.
 const FULL_MS = 5 * 60_000
-const running = (s: MrSnapshot) => ACTIVE.test(s.pipelineStatus) || s.jobs.some(j => ACTIVE.test(j.status)) || (!!s.post && (ACTIVE.test(s.post.status) || s.post.jobs.some(j => ACTIVE.test(j.status))))
+const running = (s: MrSnapshot) => pipeRuns(s.pipelineStatus, s.jobs) || (!!s.post && pipeRuns(s.post.status, s.post.jobs))
 
 // Hosts glab failed on, and until when it is not tried again there.
 const GLAB_DOWN = new Map<string, number>()

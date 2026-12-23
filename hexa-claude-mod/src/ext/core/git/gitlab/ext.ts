@@ -1,9 +1,11 @@
-import { cliLogin, cliRequestUrls, mcpRequestUrls } from '../forge'
+import { cliLogin, cliRequestUrls, cliRequestsByNumber, mcpRequestUrls, mcpRequestsByNumber } from '../forge'
 import { mark } from '../../../logo'
 import type { Ext } from '../../../types'
 
-// GitLab: merge requests and pipelines through glab (read-only), its MCP, gitlab.com links. Its data (requests,
-// pipelines, Atlantis) is read in api.ts.
+// GitLab: merge requests and pipelines through glab (read-only), its MCP, its links on gitlab.com and on any host by
+// GitLab's own `/-/` paths. Its data (requests, pipelines, Atlantis) is read in api.ts.
+const gitlabTool = (tool: string) => /gitlab/i.test(tool) && !/github/i.test(tool)
+const GITLAB_PATHS = /^(merge_requests|pipelines|jobs|issues|commit|commits|tree|blob)$/
 export const gitlab: Ext = {
   id: 'gitlab',
   label: 'GitLab',
@@ -12,17 +14,19 @@ export const gitlab: Ext = {
   uses: /gitlab/i,
   connector: { name: 'GitLab MCP', sign: /__gitlab_com_get_merge_request$/ },
   link: (u, parts) => {
-    if (u.hostname !== 'gitlab.com') return null
     const dash = parts.indexOf('-')
+    if (u.hostname !== 'gitlab.com' && !(dash > 0 && GITLAB_PATHS.test(parts[dash + 1] ?? ''))) return null
     const repo = dash > 0 ? parts[dash - 1] : parts[parts.length - 1]
     const what = dash > 0 ? parts.slice(dash + 1, dash + 3).join(' ') : ''
     return { kind: 'GitLab', label: `${repo ?? ''}${what ? ' · ' + what : ''}` }
   },
   mcpBadge: tool => (/^mcp__.*gitlab/i.test(tool) ? 'GitLab' : undefined),
   shellBadge: steps => (steps.some(s => s.prog === 'glab') ? 'GitLab' : undefined),
-  says: (tool, input) => (/gitlab/i.test(tool) && !/github/i.test(tool) ? mcpRequestUrls(input, false) : null),
+  says: (tool, input) => (gitlabTool(tool) ? mcpRequestUrls(tool, input, false) : null),
+  saysByNumber: (tool, input) => (gitlabTool(tool) ? mcpRequestsByNumber(tool, input) : null),
   cli: 'glab',
-  cliRequests: args => cliRequestUrls('glab', args),
+  cliRequests: (args, env) => cliRequestUrls('glab', args, env),
+  cliRequestsByNumber: (args, env) => cliRequestsByNumber('glab', args, env),
   requestCmd: 'mr',
   risk: (prog, { sub, a, red, amber }) => {
     if (prog !== 'glab') return null

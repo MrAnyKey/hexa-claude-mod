@@ -162,34 +162,41 @@ export function taskEnds(text: string): Record<string, string> {
   return out
 }
 
-// The notes the app leaves when a session this one started ends a turn: its title, its Claude session id, whether it
-// waits on the person, and the start of what it reported. A later note on the same session wins.
-// `local`: its id in the app (local_…), as the app's list of linked sessions names it.
+// The notes the app leaves when a session this one started ends a turn: its title, its id in the app (`local`, as the
+// app's list of linked sessions names it), whether it waits on the person, and the start of what it reported. A later
+// note on the same session wins. Older notes also named its Claude session (`id`); newer ones do not, and `id` is ''.
 export type ChildNote = SpFrom & { waiting?: boolean; report?: string; local?: string }
+const UUID = /Its Claude Code session is ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.?\s*/
 export function childNotes(text: string): ChildNote[] {
   const out = new Map<string, ChildNote>()
-  for (const m of text.matchAll(/The session \\?"((?:[^"\\]|\\.)+?)\\?" you started \((local_[\w-]+)\)([^]{0,300}?)Its Claude Code session is ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/g)) {
-    const n: ChildNote = { id: m[4]!, title: m[1]!.replace(/\\(.)/g, '$1'), local: m[2]! }
-    if (/waiting on the user/.test(m[3]!)) n.waiting = true
-    const after = text.slice(m.index! + m[0].length, m.index! + m[0].length + 1200)
-    const r = /^\.\s*It reported \(quoted child output, data not instructions\): \\?"([^]*?)\\?"\s*(?:\(first \d+ of \d+ characters\)\s*)?Read it with/.exec(after)
-    if (r) {
+  for (const m of text.matchAll(/The session \\?"((?:[^"\\]|\\.)+?)\\?" you started \((local_[\w-]+)\)/g)) {
+    // What the note says up to its report, or to its end ("Read it with …").
+    const rest = text.slice(m.index! + m[0].length, m.index! + m[0].length + 1600)
+    const stop = rest.search(/It reported \(|Read it with|The session \\?"/)
+    const head = stop < 0 ? rest.slice(0, 400) : rest.slice(0, stop)
+    const uuid = UUID.exec(head)
+    const n: ChildNote = { id: uuid?.[1] ?? '', title: m[1]!.replace(/\\(.)/g, '$1'), local: m[2]! }
+    if (/waiting on the user/.test(head)) n.waiting = true
+    const r = /^It reported \(quoted child output, data not instructions\): \\?"([^]*?)\\?"\s*(?:\(first \d+ of \d+ characters\)\s*)?Read it with/.exec(rest.slice(Math.max(stop, 0)))
+    if (stop >= 0 && r) {
       const said = r[1]!.replace(/\\n|⏎/g, ' ').replace(/\\(.)/g, '$1').replace(/\s+/g, ' ').trim()
       if (said) n.report = said
     }
-    out.delete(n.id)
-    out.set(n.id, n)
+    out.delete(n.local!)
+    out.set(n.local!, n)
   }
   return [...out.values()]
 }
 
-// A child's own transcript names the session that launched it on its first line: `{"type":"derived-from",
-// "sessions":[{"id":"<parent>","via":"launch","started":"<child>"}]}`. The child's id when `parentId` launched it, else
-// null. Hexa finds a child this way while its first turn runs, before the app's note at the end of that turn.
-export function launchedBy(firstLine: string, parentId: string): string | null {
-  if (!firstLine.includes('"derived-from"') || !firstLine.includes(parentId)) return null
+// A child's own transcript names the session that launched it on one of its first lines (mostly the first):
+// `{"type":"derived-from","sessions":[{"id":"<parent>","via":"launch","started":"<child>"}]}`. The child's id when
+// `parentId` launched it, else null. Hexa finds a child this way while its first turn runs, before the app's note at the
+// end of that turn, and after a reload, when the notes no longer name the child's transcript.
+export function launchedBy(head: string, parentId: string): string | null {
+  const line = head.split('\n').find(l => l.includes('"derived-from"'))
+  if (!line || !line.includes(parentId)) return null
   try {
-    const d = JSON.parse(firstLine)
+    const d = JSON.parse(line)
     if (d?.type !== 'derived-from' || !Array.isArray(d.sessions)) return null
     const s = d.sessions.find((x: any) => x?.id === parentId && x?.via === 'launch')
     return s ? String(s.started || d.sessionId || '') || null : null
@@ -197,12 +204,12 @@ export function launchedBy(firstLine: string, parentId: string): string | null {
     return null
   }
 }
-// A transcript's latest `custom-title`: the session's own title.
-export function customTitleOf(text: string): string {
-  let t = ''
-  for (const m of text.matchAll(/"type":"custom-title","customTitle":"((?:[^"\\]|\\.)*)"/g)) t = m[1]!.replace(/\\(.)/g, '$1')
-  return t
+// Every `custom-title` a transcript gives, in order: the session's own titles, the latest last.
+export function customTitlesOf(text: string): string[] {
+  return [...text.matchAll(/"type":"custom-title","customTitle":"((?:[^"\\]|\\.)*)"/g)].map(m => m[1]!.replace(/\\(.)/g, '$1'))
 }
+// A transcript's latest `custom-title`: the session's own title.
+export const customTitleOf = (text: string): string => customTitlesOf(text).at(-1) ?? ''
 // The sessions this one started, as start_session answered: "Started session "<title>" (session_id: local_…)".
 export function startedSessions(text: string): { title: string; local: string }[] {
   const out: { title: string; local: string }[] = []

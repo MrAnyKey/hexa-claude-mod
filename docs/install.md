@@ -39,7 +39,8 @@ Hexa checks its marketplace every 30 minutes and offers a newer version in the N
 
 - Claude Code with mods (2.1.330 or later).
 - `glab` signed in for GitLab merge requests and pipelines, `gh` for GitHub pull requests and checks (each only if
-  you use that forge). Forgejo and Gitea need nothing: their requests and commits are shown as links.
+  you use that forge). Forgejo and Gitea need nothing: with a Forgejo MCP server in the session their pull requests
+  show their title, state and checks, without one they are shown as links.
 - The Atlassian MCP connected for Jira titles and statuses.
 - In a terminal (the CLI): a monospaced font with the common Unicode shapes the pane draws (✓ ✗ ● ○ ‖ ■ □ ◆ ↗ ↑ ›,
   box drawing, the blocks ▁ to █). Cascadia Code or Mono, Consolas, Menlo, SF Mono and DejaVu Sans Mono have them, or

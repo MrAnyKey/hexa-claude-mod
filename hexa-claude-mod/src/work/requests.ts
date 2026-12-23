@@ -2,16 +2,18 @@
 import type { MrSnapshot, MrTarget, SpMade } from '../../types'
 import { cacheGet, cachePut } from '../account/cache'
 import { say, setMood } from '../ui/avatar'
-import { ACTIVE, KEY_RE, MAX_MRS } from '../shared/constants'
+import { KEY_RE, MAX_MRS, pipeRuns, pipeWaits } from '../shared/constants'
 import { run } from '../engine/io'
 import { firstLine } from '../shared/text'
-import { readCommitPipe, readSnapshots, updateCommitPipe, updateMade, updateSnapshots, updateTargets } from '../engine/state'
+import { readCommitPipe, readSnapshots, readTargets, updateCommitPipe, updateMade, updateSnapshots, updateTargets } from '../engine/state'
+import { answeredRequests } from '../shared/calls'
 import { commitUrl, forgeOf, forgeOfHost, keyOf, prUrl, refOf } from '../ext/core/git/refs'
 import { readerOf } from '../engine/exec'
 import { forgeById } from '../ext/core/git/forges'
 import { gitlabMcpOf } from '../ext/core/git/gitlab/api'
+import { FORGEJO_MCP_READS, forgejoMcpsOf } from '../ext/core/git/forgejo/api'
 import { addTickets } from '../ext/core/trackers/atlassian/jira'
-import { mrTargets } from '../shared/names'
+import { mrTargets, phantoms } from '../shared/names'
 import { urlsIn } from '../shared/urls'
 import { extReader } from '../config/custom'
 import { CUSTOM_IDS, EXTS } from '../ext'
@@ -20,11 +22,19 @@ import { progOf, shellSteps } from '../shared/shell'
 const busy = new Set<string>()
 // A request whose read failed (no login, no network, a 500): read again after a wait that doubles, 15 s to 10 min,
 // not every tick. A reload forgets it: one more read, then the wait again.
-const failed = new Map<string, { n: number; at: number }>()
+const failed = new Map<string, { n: number; at: number; wait?: number }>()
 export const retryWait = (n: number) => Math.min(10 * 60_000, 15_000 * 2 ** (Math.max(1, n) - 1))
+// A forge that says "too many requests" is not asked again for the hour it names (an hour when it names none): every
+// read before then only keeps the limit on, for every tool on that machine.
+export const RATE_LIMIT_MS = 60 * 60_000
+export function limitWait(msg: string): number {
+  if (!/\b429\b|too many requests|rate.?limit/i.test(msg)) return 0
+  const s = Number(msg.match(/retry.?after\D{0,3}(\d{1,6})/i)?.[1])
+  return s > 0 ? Math.min(6 * RATE_LIMIT_MS, s * 1000) : RATE_LIMIT_MS
+}
 export const retryAt = (k: string) => {
   const f = failed.get(k)
-  return f ? f.at + retryWait(f.n) : 0
+  return f ? f.at + Math.max(retryWait(f.n), f.wait ?? 0) : 0
 }
 // When a request was last read with nothing new in it: its snapshot is not written again (a write redraws the pane),
 // so its clock is kept here. A reload forgets it: the snapshot's own fetchedAt then counts.
@@ -44,6 +54,11 @@ async function forgeReader($: any, forge: string) {
     const via = gitlabMcpOf(((await $.tool.list().catch(() => [])) ?? []) as { name: string }[])
     if (via) return { r: readerOf($, { mcp: [via.mr, via.pipeline] }), ctx: { gitlabMcp: via } }
   }
+  // Forgejo, Gitea: only through the session's forge MCP server; none, no read.
+  if (forge === 'gitea') {
+    const via = forgejoMcpsOf(((await $.tool.list().catch(() => [])) ?? []) as { name: string }[])
+    return via.length ? { r: readerOf($, { mcp: FORGEJO_MCP_READS }), ctx: { forgejoMcp: via } } : null
+  }
   return { r: readerOf($), ctx: undefined }
 }
 
@@ -51,21 +66,25 @@ export async function fetchMr($: any, t: MrTarget) {
   const k = keyOf(t)
   const forge = forgeOf(t)
   const def = forgeById(forge)
-  if (!def?.readable || busy.has(k)) return
+  if (!(def?.readable || def?.mcpReads) || busy.has(k)) return
   busy.add(k)
   try {
     // Through the forge's own reading (ForgeDef.provider: GitLab's, GitHub's, a custom one's).
     if (!def.provider) throw new Error(`no reader for ${forge}`)
-    const { r, ctx } = await forgeReader($, forge)
+    const reader = await forgeReader($, forge)
+    if (!reader) return
+    const { r, ctx } = reader
     // A good read clears what a failed one noted (a forge's short path hands the kept snapshot back, error and all).
     const { error: _failed, ...snap } = await def.provider.snapshot(r, { ...t, forge }, ctx, (await readSnapshots($))[k])
-    // The pipeline a merge started finished: Hexa says how it went (Work in progress then lets a passed one go).
+    // The pipeline a merge started finished, or stopped at a manual job: Hexa says how it went (Work in progress then
+    // lets a passed one go).
     const was = (await readSnapshots($))[k]?.post
-    if (snap.post && was && ACTIVE.test(was.status) && !ACTIVE.test(snap.post.status)) {
+    if (snap.post && was && pipeRuns(was.status, was.jobs) && !pipeRuns(snap.post.status, snap.post.jobs)) {
       const ok = snap.post.status === 'success'
+      const gate = pipeWaits(snap.post.status, snap.post.jobs) ? snap.post.jobs.find(j => j.status === 'manual') : undefined
       const repo = t.project.split('/').pop() ?? t.project
-      setMood($, ok ? 'success' : 'error')
-      say($, ok ? `${snap.post.ref} pipeline passed` : `${snap.post.ref} pipeline failed`, `${repo} ${refOf(t)}`, ok ? 'green' : 'red').catch(() => {})
+      setMood($, gate ? 'waiting-for-you' : ok ? 'success' : 'error')
+      say($, gate ? `${snap.post.ref} waits for ${gate.name}` : ok ? `${snap.post.ref} pipeline passed` : `${snap.post.ref} pipeline failed`, `${repo} ${refOf(t)}`, gate ? 'amber' : ok ? 'green' : 'red').catch(() => {})
     }
     failed.delete(k)
     if (same((await readSnapshots($))[k], snap)) {
@@ -78,7 +97,9 @@ export async function fetchMr($: any, t: MrTarget) {
     addTickets($, [...`${snap.title} ${snap.branch ?? ''}`.matchAll(KEY_RE)].map(m => m[1]!)).catch(() => {})
   } catch (err) {
     const msg = String((err as Error)?.message ?? err).slice(0, 200)
-    failed.set(k, { n: (failed.get(k)?.n ?? 0) + 1, at: Date.now() })
+    failed.set(k, { n: (failed.get(k)?.n ?? 0) + 1, at: Date.now(), wait: limitWait(msg) })
+    // One read only through an MCP server keeps what the session's calls said of it: its row is not "unavailable".
+    if (!def.readable) return
     // A request never read keeps a bare snapshot with the error, so its row says "unavailable", not "reading…" forever.
     const bare = { title: '', state: 'opened', url: '', mergeStatus: '', pipelineStatus: '', pipelineUrl: '', jobs: [], atlantis: null, threads: [], fetchedAt: 0 }
     if (!/\b404\b/.test(msg)) await updateSnapshots($, all => (!all[k] ? { ...all, [k]: { ...bare, error: msg } } : all[k]!.error !== msg ? { ...all, [k]: { ...all[k]!, error: msg } } : all))
@@ -103,7 +124,47 @@ export async function addMrs($: any, found: MrTarget[]) {
     return capMrs([...found.filter(t => !keys.has(keyOf(t))), ...list], snaps)
   })
   await snapshotsFromCache($, found, snaps)
+  await dropPhantoms($)
   await Promise.all(found.map(t => fetchMr($, t)))
+}
+
+// Drops the session's gitlab.com phantoms (shared/names.ts): from the list, their snapshots, and for good.
+export async function dropPhantoms($: any) {
+  const ph = phantoms(await readTargets($), await readSnapshots($))
+  if (!ph.size) return
+  for (const k of ph) gone.add(k)
+  await updateTargets($, list => list.filter(t => !ph.has(keyOf(t))))
+  await updateSnapshots($, all => Object.fromEntries(Object.entries(all).filter(([k]) => !ph.has(k))))
+}
+
+// A request on a forge Hexa reads nothing from (Forgejo, Gitea) takes its title and state from the forge MCP call that
+// acted on it, once it is among the session's requests: a merged one leaves Open. A forge Hexa reads keeps its reads.
+export async function noteRequests($: any, call: { tool: string; input: any; result: unknown; error?: boolean; at?: number }) {
+  const said = answeredRequests(call.tool, call.input, call.result, call.error)
+  if (!said.length) return
+  const list = await readTargets($)
+  const byUrl = (u: string) => mrTargets([u])[0]
+  for (const a of said) {
+    const at = a.url ? byUrl(a.url) : undefined
+    const t = list.find(x => (at ? keyOf(x) === keyOf(at) : x.iid === a.iid && x.project.toLowerCase() === a.project!.toLowerCase()))
+    if (!t || forgeById(forgeOf(t))?.readable) continue
+    const k = keyOf(t)
+    await updateSnapshots($, all => {
+      const was = all[k]
+      const state = a.state ?? was?.state ?? 'opened'
+      // When the call ran: the transcript's time on a read-back, now when it is live.
+      const at = call.at ?? Date.now()
+      const snap: MrSnapshot = {
+        ...(was ?? { mergeStatus: '', pipelineStatus: '', pipelineUrl: '', jobs: [], atlantis: null, threads: [], fetchedAt: 0 }),
+        title: a.title ?? was?.title ?? '',
+        state,
+        url: a.url ?? was?.url ?? prUrl(t),
+        updatedAt: at,
+        ...(state === 'merged' && !was?.mergedAt ? { mergedAt: at } : {}),
+      }
+      return { ...all, [k]: snap }
+    })
+  }
 }
 
 // At most MAX_MRS: over the cap, merged and closed requests go first (the oldest), so an open one is never pushed out.
@@ -160,8 +221,9 @@ export async function fetchCommitPipe($: any) {
       return
     }
     // A custom forge's extension reads with its own hosts (r.http), as its requests do.
-    const { r } = await forgeReader($, forge)
-    const c = await forgeById(forge)!.provider!.commit!(r, cp, cp.sha)
+    const reader = await forgeReader($, forge)
+    if (!reader) return
+    const c = await forgeById(forge)!.provider!.commit!(reader.r, cp, cp.sha)
     await updateCommitPipe($, prev => (prev && prev.sha === cp.sha ? { ...prev, ...c, sha: c.sha || cp.sha, title: c.title || prev.title, fetchedAt: Date.now() } : prev))
   } catch (err) {
     await updateCommitPipe($, prev => (prev ? { ...prev, error: String((err as Error)?.message ?? err).slice(0, 120), fetchedAt: Date.now() } : prev))
